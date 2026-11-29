@@ -187,7 +187,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #B9D8F6;border-color:v
 <div class="loading hidden" id="loading"><div class="spin"></div></div>
 
 <script>
-const VERSION='1.8.0';
+const VERSION='1.8.1';
 /* ⚙️ ใส่ URL ของ web app (ลงท้าย /exec) จาก Deploy > Manage deployments */
 const API_URL='https://script.google.com/macros/s/AKfycbxTmqnlyvAXsr7m8faN-o7yGal6rtot9Jg2O-_WrsHbyO8fceo_54c368lItwiefOHMTw/exec';
 document.getElementById('lfoot').textContent='เวอร์ชัน '+VERSION;
@@ -244,7 +244,11 @@ function callServer(fn,args){
 function api(fn,...args){
   return callServer(fn,args).then(r=>{
     if(r&&r.ok===false){
-      if(r.error==='AUTH'){logout(true);throw new Error('กรุณาเข้าสู่ระบบใหม่');}
+      if(r.error==='AUTH'){
+        /* v1.8.1 PIN หมดอายุ → กลับไปใช้สิทธิ์ Gmail (จำเครื่อง 30 วัน) แล้วขอ PIN ใหม่ ไม่ต้องขอรหัส Gmail ซ้ำ */
+        const v=LS.get('lv_view');
+        if(TOKEN&&TOKEN===LS.get('lv_hr')&&v){LS.del('lv_hr');try{sessionStorage.removeItem('lv_vo')}catch(e){}start(v);throw new Error('PIN หมดอายุ กรุณาใส่ PIN ใหม่');}
+        logout(true);throw new Error('กรุณาเข้าสู่ระบบใหม่');}
       throw new Error(r.error);
     }
     return r;
@@ -338,6 +342,7 @@ async function start(tok){
     let vo=null;try{vo=sessionStorage.getItem('lv_vo')}catch(e){}
     if(((USER.isHrAccount&&USER.role!=='hr')||(USER.isExecAccount&&USER.role!=='exec'))&&!vo){busy(false);enterHr();}
   }catch(e){
+    if(/PIN หมดอายุ/.test(e.message)){toast(e.message,true);return;}
     if(tok===LS.get('lv_hr')){LS.del('lv_hr');const v=LS.get('lv_view');if(v){busy(false);return start(v)}}
     showLogin('email');if(!/เข้าสู่ระบบใหม่/.test(e.message))toast(e.message,true);
   }finally{busy(false);}
