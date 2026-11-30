@@ -187,7 +187,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #B9D8F6;border-color:v
 <div class="loading hidden" id="loading"><div class="spin"></div></div>
 
 <script>
-const VERSION='1.8.1';
+const VERSION='1.9.0';
 /* ⚙️ ใส่ URL ของ web app (ลงท้าย /exec) จาก Deploy > Manage deployments */
 const API_URL='https://script.google.com/macros/s/AKfycbxTmqnlyvAXsr7m8faN-o7yGal6rtot9Jg2O-_WrsHbyO8fceo_54c368lItwiefOHMTw/exec';
 document.getElementById('lfoot').textContent='เวอร์ชัน '+VERSION;
@@ -203,7 +203,7 @@ const DEVICE=/iPad|Macintosh.*Mobile|Tablet/i.test(navigator.userAgent)||(/Macin
 
 /* ===================== state ===================== */
 const S={cm:null,cg:'all',cd:'all',ct:'all',cq:'',view:'dash',fy:null,q:'',grp:'all',hq:'',ht:'all',hm:'all',mm:null,showAll:false,sort:'name',lq:''};
-let D=null, USER=null, STATS=null, TOKEN=null, SBY={}, _u=null, ADMIN=null, LOGS=null;
+let SLIST=[], D=null, USER=null, STATS=null, TOKEN=null, SBY={}, _u=null, ADMIN=null, LOGS=null;
 
 /* ===================== helpers ===================== */
 const $=s=>document.querySelector(s);
@@ -429,7 +429,7 @@ function vStaff(){
   const chips=[['all','ทั้งหมด'],...Object.entries(GROUPS),['inactive','เกษียณ/พ้นสภาพ']].map(([k,n])=>`<button class="chip ${S.grp===k?'on':''}" data-g="${k}">${n}</button>`).join('');
   return bannerHTML()+`<div class="tools"><div class="search">${ico('search')}<input id="q" placeholder="ค้นหาชื่อ-สกุล / รหัส / หน่วยงาน…" value="${esc(S.q)}" autocomplete="off"></div>
    <select class="sel" id="sort"><option value="name">เรียงตามรหัส</option><option value="vac">พักผ่อนคงเหลือ น้อย→มาก</option><option value="sick">ลาป่วย มาก→น้อย</option><option value="total">ลารวม มาก→น้อย</option></select>
-   ${isHR()?'<button class="btn pri" id="addStaff">+ เพิ่มเจ้าหน้าที่</button>':''}</div><div class="chips" style="margin-bottom:14px">${chips}</div><div id="slist"></div>`;
+   ${isHR()?'<button class="btn" id="prtAll" title="พิมพ์แบบสรุปวันลาของรายชื่อที่แสดงอยู่">🖨 แบบสรุปวันลา (Word)</button><button class="btn pri" id="addStaff">+ เพิ่มเจ้าหน้าที่</button>':''}</div><div class="chips" style="margin-bottom:14px">${chips}</div><div id="slist"></div>`;
 }
 function renderStaffList(){
   const U=allUsage(),q=S.q.trim().toLowerCase(),fy=S.fy;
@@ -438,6 +438,7 @@ function renderStaffList(){
   if(S.sort==='vac')L=[...L].sort((a,b)=>((quota(a,'vac',fy)||0)-U[a.id].vac)-((quota(b,'vac',fy)||0)-U[b.id].vac));
   if(S.sort==='sick')L=[...L].sort((a,b)=>U[b.id].sick-U[a.id].sick);
   if(S.sort==='total')L=[...L].sort((a,b)=>tot(b)-tot(a));
+  SLIST=L;
   const cell=(s,k)=>{const qq=quota(s,k,fy),u=U[s.id][k];
     if(k==='vac'){const rem=(qq||0)-u;return `<div class="mini"><span>คงเหลือ <b style="color:${rem<=0?'var(--danger)':'var(--ok)'}">${fmt(rem)}</b> / ${fmt(qq)}</span><div class="bar"><i style="width:${qq?Math.min(100,u/qq*100):0}%;background:${T.vac.c}"></i></div></div>`}
     if(qq==null)return `<div class="mini"><span><b>${fmt(u)}</b> วัน</span><span style="font-size:11px">${k==='biz'&&s.group==='temp'?'หักค่าจ้าง':'ไม่กำหนด'}</span></div>`;
@@ -655,12 +656,77 @@ function openStaff(sid){
    <div class="mh"><div style="display:flex;gap:10px;align-items:center;min-width:0"><div class="av" style="width:42px;height:42px">${esc(initials(s.name))}</div><div style="min-width:0"><h2>${esc(s.name)}</h2><div class="small muted">${s.id} · ${GROUPS[s.group]||s.group}${s.position?' · '+esc(s.position):''}${s.dept?' · '+esc(s.dept):''}${s.start?' · เริ่มงาน '+thd(s.start):''}${active(s)?'':' · '+esc(STATUS[s.status]||s.status)}</div></div></div><button class="x" id="cx">×</button></div>
    <div class="mb"><div class="small muted" style="margin-bottom:8px">ปีงบประมาณ ${fy}</div>
     <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">${['vac','sick','biz','mat'].map(box).join('')}</div>
-    ${hr?`<div style="display:flex;gap:8px;margin-top:14px"><button class="btn pri" style="flex:1" id="addFor">+ บันทึกการลา</button><button class="btn" id="editSt">แก้ไขข้อมูล</button></div>`:''}
+    ${hr?`<div style="display:flex;gap:8px;margin-top:14px"><button class="btn pri" style="flex:1" id="addFor">+ บันทึกการลา</button><button class="btn" id="editSt">แก้ไขข้อมูล</button><button class="btn" id="prtOne" title="พิมพ์แบบสรุปวันลา (Word)">🖨</button></div>`:''}
     <h3 style="margin-top:18px">ประวัติการลา (${recs.length} ครั้ง)</h3>
     ${recs.length?recs.map(r=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--line2);gap:8px"><div>${tag(r.type)}<div class="small" style="margin-top:3px">${thd(r.start)}${r.end!==r.start?' – '+thd(r.end):''} ${r.half?'('+r.half+')':''}</div>${hr&&(r.doc||r.note)?`<div class="small muted">${esc([r.doc,r.note].filter(Boolean).join(' · '))}</div>`:''}</div><div style="text-align:right"><b>${fmt(r.days)}</b> วัน${hr?`<div><button class="btn sm" data-edit="${r.id}">แก้ไข</button></div>`:''}</div></div>`).join(''):'<div class="empty">ไม่มีการลาในปีงบนี้</div>'}
    </div></div>`;
   $('#ovd').onclick=closeLayer;$('#cx').onclick=closeLayer;
-  if(hr){$('#addFor').onclick=()=>openForm({sid});$('#editSt').onclick=()=>staffForm(sid);document.querySelectorAll('.drawer [data-edit]').forEach(b=>b.onclick=()=>openForm({id:b.dataset.edit}));}
+  if(hr){$('#addFor').onclick=()=>openForm({sid});$('#editSt').onclick=()=>staffForm(sid);$('#prtOne').onclick=()=>printForm([sid]);document.querySelectorAll('.drawer [data-edit]').forEach(b=>b.onclick=()=>openForm({id:b.dataset.edit}));}
+}
+/* ===================== v1.9.0 พิมพ์แบบสรุปวันลา (Word) — ใช้แม่แบบ form_leave_summary.docx ===================== */
+const WF_ROWS=[['ลาป่วย','sick'],['ลาคลอดบุตร','mat'],['ลาไปช่วยเหลือภริยาที่คลอดบุตร','pat'],['ลากิจ','biz'],['ลาพักผ่อน','vac'],['ลาอุปสมบท','ord'],['ลาไปเข้ารับการตรวจเลือกหรือเข้ารับการเตรียมพล',''],['ลาไปศึกษา ฝึกอบรม ดูงาน หรือปฏิบัติการวิจัย',''],['ลาไปฟื้นฟูสมรรถภาพด้านอาชีพ','']];
+const xe=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const WF_F='<w:rFonts w:ascii="TH SarabunIT๙" w:hAnsi="TH SarabunIT๙" w:cs="TH SarabunIT๙"/>';
+const wRun=(t,b)=>`<w:r><w:rPr>${WF_F}${b?'<w:b/><w:bCs/>':''}<w:sz w:val="32"/><w:szCs w:val="32"/><w:cs/></w:rPr>${t==='\t'?'<w:tab/>':`<w:t xml:space="preserve">${xe(t)}</w:t>`}</w:r>`;
+const wP=(runs,o={})=>`<w:p><w:pPr>${o.pb?'<w:pageBreakBefore/>':''}${o.cell?'':'<w:spacing w:after="0"/>'}${o.ind?`<w:ind w:left="${o.ind}"/>`:''}${o.jc?`<w:jc w:val="${o.jc}"/>`:''}<w:rPr>${WF_F}<w:sz w:val="32"/><w:szCs w:val="32"/></w:rPr></w:pPr>${(Array.isArray(runs)?runs:[runs]).map(r=>typeof r==='string'?wRun(r,o.b):wRun(r[0],r[1])).join('')}</w:p>`;
+const WF_W=[4503,1134,1984,1621];
+const wCell=(i,paras,jc,b)=>`<w:tc><w:tcPr><w:tcW w:w="${WF_W[i]}" w:type="dxa"/></w:tcPr>${(paras.length?paras:['']).map(t=>wP(t?[t]:[],{cell:1,jc,b})).join('')}</w:tc>`;
+const wRow=(cells,b)=>`<w:tr>${cells.map((c,i)=>wCell(i,c,i===0&&!b?'':'center',b)).join('')}</w:tr>`;
+const thFull=iso=>d2(iso).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric'});
+function wDates(r){
+  const a=d2(r.start),b=d2(r.end),hf=r.half?' (ครึ่งวัน)':'';
+  if(r.start===r.end)return thFull(r.start)+hf;
+  if(a.getMonth()===b.getMonth()&&a.getFullYear()===b.getFullYear())return a.getDate()+'–'+thFull(r.end);
+  return thFull(r.start)+' – '+thFull(r.end);
+}
+function wPage(s,fy,sig,first){
+  const L=D.leaves.filter(r=>r.sid===s.id&&isLv(r)).sort((a,b)=>a.start.localeCompare(b.start));
+  const ent=quota(s,'vac',fy),base=(qcfg(s,'vac')||{}).days,acc=ent!=null&&base!=null?Math.max(0,ent-base):null,nm=v=>v==null?'-':fmt(v);
+  const rows=WF_ROWS.map(([n,k])=>{const R=k?L.filter(r=>r.type===k):[];const d=R.reduce((a,r)=>a+r.days,0);return wRow([[n],[R.length?fmt(d):''],R.map(wDates),[]]);});
+  const oth=L.filter(r=>r.type==='oth');
+  if(oth.length)rows.push(wRow([['ลาอื่น ๆ'],[fmt(oth.reduce((a,r)=>a+r.days,0))],oth.map(wDates),[]]));
+  const tbl=`<w:tbl><w:tblPr><w:tblStyle w:val="a3"/><w:tblW w:w="0" w:type="auto"/><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr><w:tblGrid>${WF_W.map(w=>`<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${wRow([['ประเภทการลา'],['จำนวนวัน'],['วัน/เดือน/ปี ที่ลา'],['หมายเหตุ']],1)}${rows.join('')}</w:tbl>`;
+  return [
+    wP('แบบสรุปวันลา',{jc:'center',b:1,pb:!first}),wP(`(ปีงบประมาณ ${fy})`,{jc:'center',b:1}),wP([]),
+    wP(['ชื่อ-สกุล','\t',s.name]),
+    wP(['ตำแหน่ง ',s.position||'']),
+    wP(['สังกัด',' โรงพยาบาลร้องกวาง ','\t','หน่วยงานตาม จ.18 ',' '+(s.dept||'')]),
+    wP(['วันลาพักผ่อนสะสม','\t','ปีงบประมาณ',' '+(+fy-1),'\t','\t','จำนวน..........'+nm(acc)+'..........วัน']),
+    wP(['วันลาพักผ่อน','\t','\t','ปีงบประมาณ',' '+fy,'\t','\t','จำนวน..........'+nm(base)+'..........วัน']),
+    `<w:p><w:pPr><w:spacing w:after="0"/><w:ind w:left="1440" w:firstLine="720"/></w:pPr>${wRun('รวม    ')}${wRun('\t')}${wRun('\t')}${wRun('\t')}${wRun('จำนวน..........'+nm(ent)+'..........วัน')}</w:p>`,
+    wP([]),tbl,wP([]),wP([]),wP([]),
+    wP('(ลงชื่อ).........................................ผู้ตรวจสอบวันลา',{ind:4320}),
+    wP('          ('+sig.name+')',{ind:4320}),
+    wP('      ตำแหน่ง '+sig.pos,{ind:3600})
+  ].join('');
+}
+function loadJSZip(){return window.JSZip?Promise.resolve():new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';sc.onload=ok;sc.onerror=()=>no(new Error('โหลดตัวสร้างไฟล์ Word ไม่สำเร็จ'));document.head.appendChild(sc);});}
+async function makeWord(list,sig){
+  busy(true);
+  try{
+    await loadJSZip();
+    const tpl=await fetch('form_leave_summary.docx?v='+VERSION).then(r=>{if(!r.ok)throw new Error('ไม่พบไฟล์แม่แบบ form_leave_summary.docx');return r.arrayBuffer()});
+    const z=await JSZip.loadAsync(tpl),doc=await z.file('word/document.xml').async('string');
+    z.file('word/document.xml',doc.replace('{{BODY}}',list.map((s,i)=>wPage(s,S.fy,sig,i===0)).join('')));
+    const blob=await z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+    a.download=`แบบสรุปวันลา_ปีงบ${S.fy}_${list.length===1?plain(list[0].name).replace(/\s+/g,'_'):list.length+'คน'}.docx`;
+    document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
+    toast('สร้างไฟล์ Word แล้ว ('+list.length+' คน)');
+  }catch(e){toast(e.message,true);}finally{busy(false);}
+}
+function printForm(sids){
+  const sig={name:LS.get('lv_sig_name')||'นางอภิญญา มูลเมือง',pos:LS.get('lv_sig_pos')||'นักจัดการงานทั่วไป'};
+  const list=sids.map(id=>SBY[id]).filter(Boolean);
+  if(!list.length){toast('ไม่มีรายชื่อที่จะพิมพ์',true);return}
+  modal('พิมพ์แบบสรุปวันลา (Word)',`<p>ปีงบประมาณ <b>${S.fy}</b> · <b>${list.length}</b> คน (1 คน / 1 หน้า)</p>
+   <div class="small muted" style="max-height:110px;overflow:auto;margin-bottom:12px">${list.slice(0,60).map(s=>esc(s.name)).join(', ')}${list.length>60?' …':''}</div>
+   <div class="f"><label>ผู้ตรวจสอบวันลา (ชื่อ-สกุล)</label><input id="sgn" value="${esc(sig.name)}"></div>
+   <div class="f"><label>ตำแหน่ง</label><input id="sgp" value="${esc(sig.pos)}"></div>
+   <div class="small muted">ไม่รวม "ไปราชการ" · สังกัด จ.18 ใช้ช่อง "หน่วยงาน" ในข้อมูลเจ้าหน้าที่ · แก้ไขเพิ่มเติมในไฟล์ Word ได้</div>`,
+   `<button class="btn" id="wn">ยกเลิก</button><button class="btn pri" id="wy">⬇ ดาวน์โหลด Word</button>`);
+  $('#wn').onclick=closeLayer;
+  $('#wy').onclick=()=>{const g={name:$('#sgn').value.trim(),pos:$('#sgp').value.trim()};LS.set('lv_sig_name',g.name);LS.set('lv_sig_pos',g.pos);closeLayer();makeWord(list,g);};
 }
 function closeLayer(){$('#layer').innerHTML='';}
 function modal(title,body,foot=''){
@@ -760,7 +826,7 @@ function render(){
   if(S.view==='staff'){v.innerHTML=vStaff();$('#sort').value=S.sort;renderStaffList();
     $('#q').oninput=e=>{S.q=e.target.value;renderStaffList()};$('#sort').onchange=e=>{S.sort=e.target.value;renderStaffList()};
     v.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{S.grp=b.dataset.g;v.querySelectorAll('[data-g]').forEach(x=>x.classList.toggle('on',x===b));renderStaffList()});
-    const a=$('#addStaff');if(a)a.onclick=()=>staffForm();}
+    const a=$('#addStaff');if(a)a.onclick=()=>staffForm();const pa=$('#prtAll');if(pa)pa.onclick=()=>printForm(SLIST.map(s=>s.id));}
   if(S.view==='hist'){v.innerHTML=vHist();renderHist();
     $('#hq').oninput=e=>{S.hq=e.target.value;renderHist()};$('#ht').onchange=e=>{S.ht=e.target.value;renderHist()};$('#hm').onchange=e=>{S.hm=e.target.value;renderHist()};}
   if(S.view==='cal'){v.innerHTML=vCal();renderCal();
