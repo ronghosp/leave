@@ -187,7 +187,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #B9D8F6;border-color:v
 <div class="loading hidden" id="loading"><div class="spin"></div></div>
 
 <script>
-const VERSION='1.9.5';
+const VERSION='1.9.6';
 /* ⚙️ ใส่ URL ของ web app (ลงท้าย /exec) จาก Deploy > Manage deployments */
 const API_URL='https://script.google.com/macros/s/AKfycbxTmqnlyvAXsr7m8faN-o7yGal6rtot9Jg2O-_WrsHbyO8fceo_54c368lItwiefOHMTw/exec';
 document.getElementById('lfoot').textContent='เวอร์ชัน '+VERSION;
@@ -669,8 +669,9 @@ const WF_ROWS=[['ลาป่วย','sick'],['ลาคลอดบุตร','
 const xe=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const WF_F='<w:rFonts w:ascii="TH SarabunIT๙" w:hAnsi="TH SarabunIT๙" w:cs="TH SarabunIT๙"/>';
 const wRun=(t,b)=>`<w:r><w:rPr>${WF_F}${b?'<w:b/><w:bCs/>':''}<w:sz w:val="32"/><w:szCs w:val="32"/><w:cs/></w:rPr>${t==='\t'?'<w:tab/>':`<w:t xml:space="preserve">${xe(t)}</w:t>`}</w:r>`;
-const wP=(runs,o={})=>`<w:p><w:pPr>${o.pb?'<w:pageBreakBefore/>':''}${o.cell?'':'<w:spacing w:after="0"/>'}${o.ind?`<w:ind w:left="${o.ind}"/>`:''}${o.jc?`<w:jc w:val="${o.jc}"/>`:''}<w:rPr>${WF_F}<w:sz w:val="32"/><w:szCs w:val="32"/></w:rPr></w:pPr>${(Array.isArray(runs)?runs:[runs]).map(r=>typeof r==='string'?wRun(r,o.b):wRun(r[0],r[1])).join('')}</w:p>`;
+const wP=(runs,o={})=>`<w:p><w:pPr>${o.pb?'<w:pageBreakBefore/>':''}${o.tabs?'<w:tabs>'+o.tabs.map(p=>`<w:tab w:val="left" w:pos="${p}"/>`).join('')+'</w:tabs>':''}${o.cell?'':'<w:spacing w:after="0"/>'}${o.ind?`<w:ind w:left="${o.ind}"/>`:''}${o.jc?`<w:jc w:val="${o.jc}"/>`:''}<w:rPr>${WF_F}<w:sz w:val="32"/><w:szCs w:val="32"/></w:rPr></w:pPr>${(Array.isArray(runs)?runs:[runs]).map(r=>typeof r==='string'?wRun(r,o.b):wRun(r[0],r[1])).join('')}</w:p>`;
 const WF_W=[4503,1134,1984,1621];
+const WF_TABS=[2552,5670]; /* ตำแหน่ง 'ปีงบประมาณ' และ 'จำนวน' ให้ตรงกันทุกบรรทัด */
 const wCell=(i,paras,jc,b)=>`<w:tc><w:tcPr><w:tcW w:w="${WF_W[i]}" w:type="dxa"/></w:tcPr>${(paras.length?paras:['']).map(t=>wP(t?[t]:[],{cell:1,jc,b})).join('')}</w:tc>`;
 const wRow=(cells,b)=>`<w:tr>${cells.map((c,i)=>wCell(i,c,i===0&&!b?'':'center',b)).join('')}</w:tr>`;
 const thFull=iso=>d2(iso).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric'});
@@ -692,13 +693,13 @@ function wPage(s,fy,sig,first){
     wP(['ชื่อ-สกุล','\t',s.name]),
     wP(['ตำแหน่ง ',s.position||'']),
     wP(['สังกัด',' โรงพยาบาลร้องกวาง ','\t','หน่วยงานตาม จ.18 ',' '+(s.j18||'')]),
-    wP(['วันลาพักผ่อนสะสม','\t','ปีงบประมาณ',' '+(+fy-1),'\t','\t','จำนวน..........'+nm(acc)+'..........วัน']),
-    wP(['วันลาพักผ่อน','\t','\t','ปีงบประมาณ',' '+fy,'\t','\t','จำนวน..........'+nm(base)+'..........วัน']),
-    `<w:p><w:pPr><w:spacing w:after="0"/><w:ind w:left="1440" w:firstLine="720"/></w:pPr>${wRun('รวม    ')}${wRun('\t')}${wRun('\t')}${wRun('\t')}${wRun('จำนวน..........'+nm(ent)+'..........วัน')}</w:p>`,
+    wP(['วันลาพักผ่อนสะสม','\t','ปีงบประมาณ '+(+fy-1),'\t','จำนวน..........'+nm(acc)+'..........วัน'],{tabs:WF_TABS}),
+    wP(['วันลาพักผ่อน','\t','ปีงบประมาณ '+fy,'\t','จำนวน..........'+nm(base)+'..........วัน'],{tabs:WF_TABS}),
+    wP(['\t','รวม','\t','จำนวน..........'+nm(ent)+'..........วัน'],{tabs:WF_TABS}),
     wP([]),tbl,wP([]),wP([]),wP([]),
-    wP('(ลงชื่อ).........................................ผู้ตรวจสอบวันลา',{ind:4320}),
-    wP('          ('+sig.name+')',{ind:4320}),
-    wP('      ตำแหน่ง '+sig.pos,{ind:3600})
+    wP('(ลงชื่อ).........................................ผู้ตรวจสอบวันลา',{ind:3969,jc:'center'}),
+    wP('('+sig.name+')',{ind:3969,jc:'center'}),
+    wP('ตำแหน่ง '+sig.pos,{ind:3969,jc:'center'})
   ].join('');
 }
 function loadJSZip(){return window.JSZip?Promise.resolve():new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';sc.onload=ok;sc.onerror=()=>no(new Error('โหลดตัวสร้างไฟล์ Word ไม่สำเร็จ'));document.head.appendChild(sc);});}
