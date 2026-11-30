@@ -187,7 +187,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #B9D8F6;border-color:v
 <div class="loading hidden" id="loading"><div class="spin"></div></div>
 
 <script>
-const VERSION='1.9.2';
+const VERSION='1.9.3';
 /* ⚙️ ใส่ URL ของ web app (ลงท้าย /exec) จาก Deploy > Manage deployments */
 const API_URL='https://script.google.com/macros/s/AKfycbxTmqnlyvAXsr7m8faN-o7yGal6rtot9Jg2O-_WrsHbyO8fceo_54c368lItwiefOHMTw/exec';
 document.getElementById('lfoot').textContent='เวอร์ชัน '+VERSION;
@@ -445,11 +445,12 @@ function renderStaffList(){
     return `<div class="mini"><span><b>${fmt(u)}</b> / ${qq}</span><div class="bar"><i style="width:${Math.min(100,u/qq*100)}%;background:${u>qq?'var(--danger)':T[k].c}"></i></div></div>`};
   const head=`<div class="small muted" style="margin-bottom:8px">พบ ${L.length} คน · ปีงบประมาณ ${fy} (1 ต.ค. ${+fy-1} – 30 ก.ย. ${fy})</div>`;
   if(!L.length){$('#slist').innerHTML=head+'<div class="card empty">ไม่พบรายชื่อที่ค้นหา</div>';return}
-  $('#slist').innerHTML=head+`<div class="card hide-m"><div class="scroll"><table class="tbl"><thead><tr><th>รหัส</th><th>ชื่อ - สกุล</th><th>ประเภท</th><th>ลาป่วย</th><th>ลากิจ</th><th>ลาพักผ่อน</th><th class="num">ลาคลอด</th><th class="num">ลารวม</th>${isHR()?'<th>Gmail</th>':''}</tr></thead><tbody>
-   ${L.map(s=>`<tr class="click" data-sid="${s.id}"><td class="muted small">${s.id}</td><td><b style="font-weight:600">${esc(s.name)}</b>${s.dept?`<div class="small muted">${esc(s.dept)}</div>`:''}${active(s)?'':` <span class="tag" style="background:#eee;color:#777">${esc(STATUS[s.status]||s.status)}</span>`}</td><td class="small muted">${GROUPS[s.group]||s.group}</td><td>${cell(s,'sick')}</td><td>${cell(s,'biz')}</td><td>${cell(s,'vac')}</td><td class="num">${U[s.id].mat?fmt(U[s.id].mat):'–'}</td><td class="num"><b>${fmt(tot(s))}</b></td>${isHR()?`<td class="small">${s.email?'✓':'<span style="color:var(--danger)">ยังไม่มี</span>'}</td>`:''}</tr>`).join('')}
+  $('#slist').innerHTML=head+`<div class="card hide-m"><div class="scroll"><table class="tbl"><thead><tr><th>รหัส</th><th>ชื่อ - สกุล</th><th>ประเภท</th><th>ลาป่วย</th><th>ลากิจ</th><th>ลาพักผ่อน</th><th class="num">ลาคลอด</th><th class="num">ลารวม</th>${isHR()?'<th>Gmail</th><th>แบบสรุป</th>':''}</tr></thead><tbody>
+   ${L.map(s=>`<tr class="click" data-sid="${s.id}"><td class="muted small">${s.id}</td><td><b style="font-weight:600">${esc(s.name)}</b>${s.dept?`<div class="small muted">${esc(s.dept)}</div>`:''}${active(s)?'':` <span class="tag" style="background:#eee;color:#777">${esc(STATUS[s.status]||s.status)}</span>`}</td><td class="small muted">${GROUPS[s.group]||s.group}</td><td>${cell(s,'sick')}</td><td>${cell(s,'biz')}</td><td>${cell(s,'vac')}</td><td class="num">${U[s.id].mat?fmt(U[s.id].mat):'–'}</td><td class="num"><b>${fmt(tot(s))}</b></td>${isHR()?`<td class="small">${s.email?'✓':'<span style="color:var(--danger)">ยังไม่มี</span>'}</td><td><button class="btn sm" data-prt="${s.id}" title="ดาวน์โหลดแบบสรุปวันลา (Word)">🖨 Word</button></td>`:''}</tr>`).join('')}
   </tbody></table></div></div>
-  <div class="cards-m">${L.slice(0,150).map(s=>`<div class="mcard" data-sid="${s.id}"><div class="h"><div><b>${esc(s.name)}</b><div class="small muted">${GROUPS[s.group]||''} · ${s.id}</div></div><div class="small" style="text-align:right">ลารวม<br><b>${fmt(tot(s))}</b> วัน</div></div><div class="g3"><div><div class="small muted">ลาป่วย</div>${cell(s,'sick')}</div><div><div class="small muted">ลากิจ</div>${cell(s,'biz')}</div><div><div class="small muted">พักผ่อน</div>${cell(s,'vac')}</div></div></div>`).join('')}${L.length>150?'<div class="small muted">แสดง 150 รายการแรก — พิมพ์ค้นหาเพื่อกรอง</div>':''}</div>`;
+  <div class="cards-m">${L.slice(0,150).map(s=>`<div class="mcard" data-sid="${s.id}"><div class="h"><div><b>${esc(s.name)}</b><div class="small muted">${GROUPS[s.group]||''} · ${s.id}</div></div><div class="small" style="text-align:right">ลารวม<br><b>${fmt(tot(s))}</b> วัน${isHR()?`<br><button class="btn sm" data-prt="${s.id}" style="margin-top:4px">🖨 Word</button>`:''}</div></div><div class="g3"><div><div class="small muted">ลาป่วย</div>${cell(s,'sick')}</div><div><div class="small muted">ลากิจ</div>${cell(s,'biz')}</div><div><div class="small muted">พักผ่อน</div>${cell(s,'vac')}</div></div></div>`).join('')}${L.length>150?'<div class="small muted">แสดง 150 รายการแรก — พิมพ์ค้นหาเพื่อกรอง</div>':''}</div>`;
   bindSid($('#slist'));
+  $('#slist').querySelectorAll('[data-prt]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();quickWord(b.dataset.prt)});
 }
 function vHist(){
   return bannerHTML()+`<div class="tools"><div class="search">${ico('search')}<input id="hq" placeholder="ค้นหาชื่อ${isHR()?' / เลขที่ใบลา':''}…" value="${esc(S.hq)}" autocomplete="off"></div>
@@ -647,7 +648,7 @@ function userForm(u){
     try{const r=await run('apiDeleteUser',TOKEN,u.email);closeLayer();renderUsers(r.users);toast('ลบผู้ใช้แล้ว');}catch(e){}};
 }
 /* ===================== drawer & modals ===================== */
-function bindSid(root){root.querySelectorAll('[data-sid]').forEach(e=>e.addEventListener('click',ev=>{if(ev.target.closest('[data-edit],[data-del]'))return;openStaff(e.dataset.sid)}));}
+function bindSid(root){root.querySelectorAll('[data-sid]').forEach(e=>e.addEventListener('click',ev=>{if(ev.target.closest('[data-edit],[data-del],[data-prt]'))return;openStaff(e.dataset.sid)}));}
 function openStaff(sid){
   const s=SBY[sid];if(!s)return;const fy=S.fy,u=usage(sid),hr=isHR();
   const recs=D.leaves.filter(r=>r.sid===sid).sort((a,b)=>b.start.localeCompare(a.start));
@@ -723,6 +724,8 @@ async function makeWord(list,sig,split){
     }
   }catch(e){toast(e.message,true);}finally{busy(false);}
 }
+/* v1.9.3 ปุ่มรายบุคคลในหน้ารายชื่อ: ดาวน์โหลดทันที (ใช้ชื่อผู้ตรวจสอบที่บันทึกไว้) */
+function quickWord(sid){const s=SBY[sid];if(!s)return;makeWord([s],{name:LS.get('lv_sig_name')||'',pos:LS.get('lv_sig_pos')||'นักจัดการงานทั่วไป'},false);}
 function printForm(sids){
   const sig={name:LS.get('lv_sig_name')||'',pos:LS.get('lv_sig_pos')||'นักจัดการงานทั่วไป'};
   const list=sids.map(id=>SBY[id]).filter(Boolean);
