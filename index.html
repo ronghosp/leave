@@ -187,7 +187,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #B9D8F6;border-color:v
 <div class="loading hidden" id="loading"><div class="spin"></div></div>
 
 <script>
-const VERSION='1.9.3';
+const VERSION='1.9.4';
 /* ⚙️ ใส่ URL ของ web app (ลงท้าย /exec) จาก Deploy > Manage deployments */
 const API_URL='https://script.google.com/macros/s/AKfycbxTmqnlyvAXsr7m8faN-o7yGal6rtot9Jg2O-_WrsHbyO8fceo_54c368lItwiefOHMTw/exec';
 document.getElementById('lfoot').textContent='เวอร์ชัน '+VERSION;
@@ -726,19 +726,27 @@ async function makeWord(list,sig,split){
 }
 /* v1.9.3 ปุ่มรายบุคคลในหน้ารายชื่อ: ดาวน์โหลดทันที (ใช้ชื่อผู้ตรวจสอบที่บันทึกไว้) */
 function quickWord(sid){const s=SBY[sid];if(!s)return;makeWord([s],{name:LS.get('lv_sig_name')||'',pos:LS.get('lv_sig_pos')||'นักจัดการงานทั่วไป'},false);}
+/* v1.9.4 จ.18 ไม่ตรง = มีค่าในคอลัมน์ j18 และไม่ใช่ รพ.ร้องกวาง */
+const j18Diff=s=>!!(s.j18&&!/ร้องกวาง/.test(s.j18));
 function printForm(sids){
   const sig={name:LS.get('lv_sig_name')||'',pos:LS.get('lv_sig_pos')||'นักจัดการงานทั่วไป'};
-  const list=sids.map(id=>SBY[id]).filter(Boolean);
-  if(!list.length){toast('ไม่มีรายชื่อที่จะพิมพ์',true);return}
-  modal('พิมพ์แบบสรุปวันลา (Word)',`<p>ปีงบประมาณ <b>${S.fy}</b> · <b>${list.length}</b> คน (1 คน / 1 หน้า)</p>
-   <div class="small muted" style="max-height:110px;overflow:auto;margin-bottom:12px">${list.slice(0,60).map(s=>esc(s.name)).join(', ')}${list.length>60?' …':''}</div>
-   ${list.length>1?`<div class="f"><label>รูปแบบไฟล์</label><select id="wsp"><option value="1" ${LS.get('lv_wsplit')!=='0'?'selected':''}>แยกไฟล์รายบุคคล (1 คน / 1 ไฟล์ · รวมใน ZIP)</option><option value="0" ${LS.get('lv_wsplit')==='0'?'selected':''}>รวมเป็นไฟล์เดียว (1 คน / 1 หน้า)</option></select></div>`:''}
+  const all=sids.map(id=>SBY[id]).filter(Boolean);
+  if(!all.length){toast('ไม่มีรายชื่อที่จะพิมพ์',true);return}
+  const nDiff=all.filter(j18Diff).length;let only=all.length>1&&LS.get('lv_wj18')==='1'&&nDiff>0;
+  const cur=()=>only?all.filter(j18Diff):all;
+  modal('พิมพ์แบบสรุปวันลา (Word)',`
+   ${all.length>1?`<div class="f"><label>เลือกรายชื่อ</label><select id="wj"><option value="0">ทุกคนที่แสดงในรายการ (${all.length} คน)</option><option value="1" ${only?'selected':''} ${nDiff?'':'disabled'}>เฉพาะผู้ที่ จ.18 ไม่ตรง — ไม่ใช่ รพ.ร้องกวาง (${nDiff} คน)</option></select></div>`:''}
+   <p>ปีงบประมาณ <b>${S.fy}</b> · <b id="wcnt"></b> คน</p>
+   <div class="small muted" id="wnames" style="max-height:110px;overflow:auto;margin-bottom:12px"></div>
+   ${all.length>1?`<div class="f"><label>รูปแบบไฟล์</label><select id="wsp"><option value="1" ${LS.get('lv_wsplit')!=='0'?'selected':''}>แยกไฟล์รายบุคคล (1 คน / 1 ไฟล์ · รวมใน ZIP)</option><option value="0" ${LS.get('lv_wsplit')==='0'?'selected':''}>รวมเป็นไฟล์เดียว (1 คน / 1 หน้า)</option></select></div>`:''}
    <div class="f"><label>ผู้ตรวจสอบวันลา (ชื่อ-สกุล)</label><input id="sgn" value="${esc(sig.name)}"></div>
    <div class="f"><label>ตำแหน่ง</label><input id="sgp" value="${esc(sig.pos)}"></div>
-   <div class="small muted">ไม่รวม "ไปราชการ" · หน่วยงานตาม จ.18 ใช้คอลัมน์ j18 ในชีต Staff · แก้ไขเพิ่มเติมในไฟล์ Word ได้</div>`,
+   <div class="small muted">ไม่รวม "ไปราชการ" · หน่วยงานตาม จ.18 ใช้คอลัมน์ j18 ในชีต Staff (ช่องว่าง = ถือว่าตรง) · แก้ไขเพิ่มเติมในไฟล์ Word ได้</div>`,
    `<button class="btn" id="wn">ยกเลิก</button><button class="btn pri" id="wy">⬇ ดาวน์โหลด Word</button>`);
+  const show=()=>{const L=cur();$('#wcnt').textContent=L.length;$('#wnames').innerHTML=L.slice(0,60).map(s=>esc(s.name)+(s.j18?' <span style="opacity:.7">('+esc(s.j18)+')</span>':'')).join(', ')+(L.length>60?' …':'');};show();
+  const wj=$('#wj');if(wj)wj.onchange=()=>{only=wj.value==='1';LS.set('lv_wj18',wj.value);show();};
   $('#wn').onclick=closeLayer;
-  $('#wy').onclick=()=>{const g={name:$('#sgn').value.trim(),pos:$('#sgp').value.trim()};LS.set('lv_sig_name',g.name);LS.set('lv_sig_pos',g.pos);const sp=$('#wsp');const split=sp?sp.value==='1':false;if(sp)LS.set('lv_wsplit',sp.value);closeLayer();makeWord(list,g,split);};
+  $('#wy').onclick=()=>{const L=cur();if(!L.length){toast('ไม่มีรายชื่อที่จะพิมพ์',true);return}const g={name:$('#sgn').value.trim(),pos:$('#sgp').value.trim()};LS.set('lv_sig_name',g.name);LS.set('lv_sig_pos',g.pos);const sp=$('#wsp');const split=sp?sp.value==='1':false;if(sp)LS.set('lv_wsplit',sp.value);closeLayer();makeWord(L,g,split);};
 }
 function closeLayer(){$('#layer').innerHTML='';}
 function modal(title,body,foot=''){
