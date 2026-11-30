@@ -187,7 +187,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #B9D8F6;border-color:v
 <div class="loading hidden" id="loading"><div class="spin"></div></div>
 
 <script>
-const VERSION='1.9.4';
+const VERSION='1.9.5';
 /* ⚙️ ใส่ URL ของ web app (ลงท้าย /exec) จาก Deploy > Manage deployments */
 const API_URL='https://script.google.com/macros/s/AKfycbxTmqnlyvAXsr7m8faN-o7yGal6rtot9Jg2O-_WrsHbyO8fceo_54c368lItwiefOHMTw/exec';
 document.getElementById('lfoot').textContent='เวอร์ชัน '+VERSION;
@@ -426,14 +426,14 @@ function vDash(){
   </div>`;
 }
 function vStaff(){
-  const chips=[['all','ทั้งหมด'],...Object.entries(GROUPS),['inactive','เกษียณ/พ้นสภาพ']].map(([k,n])=>`<button class="chip ${S.grp===k?'on':''}" data-g="${k}">${n}</button>`).join('');
+  const chips=[['all','ทั้งหมด'],...Object.entries(GROUPS),['inactive','เกษียณ/พ้นสภาพ'],...(isHR()?[['j18','จ.18 ไม่ตรง ('+D.staff.filter(x=>active(x)&&j18Diff(x)).length+')']]:[])].map(([k,n])=>`<button class="chip ${S.grp===k?'on':''}" data-g="${k}">${n}</button>`).join('');
   return bannerHTML()+`<div class="tools"><div class="search">${ico('search')}<input id="q" placeholder="ค้นหาชื่อ-สกุล / รหัส / หน่วยงาน…" value="${esc(S.q)}" autocomplete="off"></div>
    <select class="sel" id="sort"><option value="name">เรียงตามรหัส</option><option value="vac">พักผ่อนคงเหลือ น้อย→มาก</option><option value="sick">ลาป่วย มาก→น้อย</option><option value="total">ลารวม มาก→น้อย</option></select>
    ${isHR()?'<button class="btn" id="prtAll" title="พิมพ์แบบสรุปวันลาของรายชื่อที่แสดงอยู่">🖨 แบบสรุปวันลา (Word)</button><button class="btn pri" id="addStaff">+ เพิ่มเจ้าหน้าที่</button>':''}</div><div class="chips" style="margin-bottom:14px">${chips}</div><div id="slist"></div>`;
 }
 function renderStaffList(){
   const U=allUsage(),q=S.q.trim().toLowerCase(),fy=S.fy;
-  let L=D.staff.filter(mine).filter(s=>(S.grp==='inactive'?!active(s):active(s)&&(S.grp==='all'||s.group===S.grp))&&(!q||(s.name+' '+s.id+' '+s.dept+' '+s.position).toLowerCase().includes(q)));
+  let L=D.staff.filter(mine).filter(s=>(S.grp==='inactive'?!active(s):S.grp==='j18'?active(s)&&j18Diff(s):active(s)&&(S.grp==='all'||s.group===S.grp))&&(!q||(s.name+' '+s.id+' '+s.dept+' '+s.position).toLowerCase().includes(q)));
   const tot=s=>TYPES.filter(t=>!t.nl).reduce((a,t)=>a+U[s.id][t.k],0);
   if(S.sort==='vac')L=[...L].sort((a,b)=>((quota(a,'vac',fy)||0)-U[a.id].vac)-((quota(b,'vac',fy)||0)-U[b.id].vac));
   if(S.sort==='sick')L=[...L].sort((a,b)=>U[b.id].sick-U[a.id].sick);
@@ -446,7 +446,7 @@ function renderStaffList(){
   const head=`<div class="small muted" style="margin-bottom:8px">พบ ${L.length} คน · ปีงบประมาณ ${fy} (1 ต.ค. ${+fy-1} – 30 ก.ย. ${fy})</div>`;
   if(!L.length){$('#slist').innerHTML=head+'<div class="card empty">ไม่พบรายชื่อที่ค้นหา</div>';return}
   $('#slist').innerHTML=head+`<div class="card hide-m"><div class="scroll"><table class="tbl"><thead><tr><th>รหัส</th><th>ชื่อ - สกุล</th><th>ประเภท</th><th>ลาป่วย</th><th>ลากิจ</th><th>ลาพักผ่อน</th><th class="num">ลาคลอด</th><th class="num">ลารวม</th>${isHR()?'<th>Gmail</th><th>แบบสรุป</th>':''}</tr></thead><tbody>
-   ${L.map(s=>`<tr class="click" data-sid="${s.id}"><td class="muted small">${s.id}</td><td><b style="font-weight:600">${esc(s.name)}</b>${s.dept?`<div class="small muted">${esc(s.dept)}</div>`:''}${active(s)?'':` <span class="tag" style="background:#eee;color:#777">${esc(STATUS[s.status]||s.status)}</span>`}</td><td class="small muted">${GROUPS[s.group]||s.group}</td><td>${cell(s,'sick')}</td><td>${cell(s,'biz')}</td><td>${cell(s,'vac')}</td><td class="num">${U[s.id].mat?fmt(U[s.id].mat):'–'}</td><td class="num"><b>${fmt(tot(s))}</b></td>${isHR()?`<td class="small">${s.email?'✓':'<span style="color:var(--danger)">ยังไม่มี</span>'}</td><td><button class="btn sm" data-prt="${s.id}" title="ดาวน์โหลดแบบสรุปวันลา (Word)">🖨 Word</button></td>`:''}</tr>`).join('')}
+   ${L.map(s=>`<tr class="click" data-sid="${s.id}"><td class="muted small">${s.id}</td><td><b style="font-weight:600">${esc(s.name)}</b>${s.dept?`<div class="small muted">${esc(s.dept)}</div>`:''}${isHR()&&j18Diff(s)?`<div class="small" style="color:#B7791F">จ.18: ${esc(s.j18)}</div>`:''}${active(s)?'':` <span class="tag" style="background:#eee;color:#777">${esc(STATUS[s.status]||s.status)}</span>`}</td><td class="small muted">${GROUPS[s.group]||s.group}</td><td>${cell(s,'sick')}</td><td>${cell(s,'biz')}</td><td>${cell(s,'vac')}</td><td class="num">${U[s.id].mat?fmt(U[s.id].mat):'–'}</td><td class="num"><b>${fmt(tot(s))}</b></td>${isHR()?`<td class="small">${s.email?'✓':'<span style="color:var(--danger)">ยังไม่มี</span>'}</td><td><button class="btn sm" data-prt="${s.id}" title="ดาวน์โหลดแบบสรุปวันลา (Word)">🖨 Word</button></td>`:''}</tr>`).join('')}
   </tbody></table></div></div>
   <div class="cards-m">${L.slice(0,150).map(s=>`<div class="mcard" data-sid="${s.id}"><div class="h"><div><b>${esc(s.name)}</b><div class="small muted">${GROUPS[s.group]||''} · ${s.id}</div></div><div class="small" style="text-align:right">ลารวม<br><b>${fmt(tot(s))}</b> วัน${isHR()?`<br><button class="btn sm" data-prt="${s.id}" style="margin-top:4px">🖨 Word</button>`:''}</div></div><div class="g3"><div><div class="small muted">ลาป่วย</div>${cell(s,'sick')}</div><div><div class="small muted">ลากิจ</div>${cell(s,'biz')}</div><div><div class="small muted">พักผ่อน</div>${cell(s,'vac')}</div></div></div>`).join('')}${L.length>150?'<div class="small muted">แสดง 150 รายการแรก — พิมพ์ค้นหาเพื่อกรอง</div>':''}</div>`;
   bindSid($('#slist'));
