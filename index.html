@@ -187,7 +187,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #B9D8F6;border-color:v
 <div class="loading hidden" id="loading"><div class="spin"></div></div>
 
 <script>
-const VERSION='1.9.1';
+const VERSION='1.9.2';
 /* ⚙️ ใส่ URL ของ web app (ลงท้าย /exec) จาก Deploy > Manage deployments */
 const API_URL='https://script.google.com/macros/s/AKfycbxTmqnlyvAXsr7m8faN-o7yGal6rtot9Jg2O-_WrsHbyO8fceo_54c368lItwiefOHMTw/exec';
 document.getElementById('lfoot').textContent='เวอร์ชัน '+VERSION;
@@ -701,18 +701,26 @@ function wPage(s,fy,sig,first){
   ].join('');
 }
 function loadJSZip(){return window.JSZip?Promise.resolve():new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';sc.onload=ok;sc.onerror=()=>no(new Error('โหลดตัวสร้างไฟล์ Word ไม่สำเร็จ'));document.head.appendChild(sc);});}
-async function makeWord(list,sig){
+function dlBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);}
+const fnSafe=s=>plain(s).replace(/[\\/:*?"<>|]/g,'').replace(/\s+/g,'_');
+/* v1.9.2 split=true → แยกไฟล์ Word รายบุคคล (รวมใน ZIP) */
+async function makeWord(list,sig,split){
   busy(true);
   try{
     await loadJSZip();
     const tpl=await fetch('form_leave_summary.docx?v='+VERSION).then(r=>{if(!r.ok)throw new Error('ไม่พบไฟล์แม่แบบ form_leave_summary.docx');return r.arrayBuffer()});
-    const z=await JSZip.loadAsync(tpl),doc=await z.file('word/document.xml').async('string');
-    z.file('word/document.xml',doc.replace('{{BODY}}',list.map((s,i)=>wPage(s,S.fy,sig,i===0)).join('')));
-    const blob=await z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
-    const a=document.createElement('a');a.href=URL.createObjectURL(blob);
-    a.download=`แบบสรุปวันลา_ปีงบ${S.fy}_${list.length===1?plain(list[0].name).replace(/\s+/g,'_'):list.length+'คน'}.docx`;
-    document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
-    toast('สร้างไฟล์ Word แล้ว ('+list.length+' คน)');
+    const MT='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    const build=async L=>{const z=await JSZip.loadAsync(tpl),doc=await z.file('word/document.xml').async('string');
+      z.file('word/document.xml',doc.replace('{{BODY}}',L.map((s,i)=>wPage(s,S.fy,sig,i===0)).join('')));return z.generateAsync({type:'blob',mimeType:MT});};
+    if(split&&list.length>1){
+      const zip=new JSZip();
+      for(const s of list)zip.file(`แบบสรุปวันลา_${S.fy}_${s.id}_${fnSafe(s.name)}.docx`,await build([s]));
+      dlBlob(await zip.generateAsync({type:'blob'}),`แบบสรุปวันลา_ปีงบ${S.fy}_แยกรายคน_${list.length}คน.zip`);
+      toast('สร้างไฟล์ Word แยกรายคนแล้ว ('+list.length+' ไฟล์ ใน ZIP)');
+    }else{
+      dlBlob(await build(list),`แบบสรุปวันลา_ปีงบ${S.fy}_${list.length===1?list[0].id+'_'+fnSafe(list[0].name):'รวม'+list.length+'คน'}.docx`);
+      toast('สร้างไฟล์ Word แล้ว ('+list.length+' คน)');
+    }
   }catch(e){toast(e.message,true);}finally{busy(false);}
 }
 function printForm(sids){
@@ -721,12 +729,13 @@ function printForm(sids){
   if(!list.length){toast('ไม่มีรายชื่อที่จะพิมพ์',true);return}
   modal('พิมพ์แบบสรุปวันลา (Word)',`<p>ปีงบประมาณ <b>${S.fy}</b> · <b>${list.length}</b> คน (1 คน / 1 หน้า)</p>
    <div class="small muted" style="max-height:110px;overflow:auto;margin-bottom:12px">${list.slice(0,60).map(s=>esc(s.name)).join(', ')}${list.length>60?' …':''}</div>
+   ${list.length>1?`<div class="f"><label>รูปแบบไฟล์</label><select id="wsp"><option value="1" ${LS.get('lv_wsplit')!=='0'?'selected':''}>แยกไฟล์รายบุคคล (1 คน / 1 ไฟล์ · รวมใน ZIP)</option><option value="0" ${LS.get('lv_wsplit')==='0'?'selected':''}>รวมเป็นไฟล์เดียว (1 คน / 1 หน้า)</option></select></div>`:''}
    <div class="f"><label>ผู้ตรวจสอบวันลา (ชื่อ-สกุล)</label><input id="sgn" value="${esc(sig.name)}"></div>
    <div class="f"><label>ตำแหน่ง</label><input id="sgp" value="${esc(sig.pos)}"></div>
    <div class="small muted">ไม่รวม "ไปราชการ" · หน่วยงานตาม จ.18 ใช้คอลัมน์ j18 ในชีต Staff · แก้ไขเพิ่มเติมในไฟล์ Word ได้</div>`,
    `<button class="btn" id="wn">ยกเลิก</button><button class="btn pri" id="wy">⬇ ดาวน์โหลด Word</button>`);
   $('#wn').onclick=closeLayer;
-  $('#wy').onclick=()=>{const g={name:$('#sgn').value.trim(),pos:$('#sgp').value.trim()};LS.set('lv_sig_name',g.name);LS.set('lv_sig_pos',g.pos);closeLayer();makeWord(list,g);};
+  $('#wy').onclick=()=>{const g={name:$('#sgn').value.trim(),pos:$('#sgp').value.trim()};LS.set('lv_sig_name',g.name);LS.set('lv_sig_pos',g.pos);const sp=$('#wsp');const split=sp?sp.value==='1':false;if(sp)LS.set('lv_wsplit',sp.value);closeLayer();makeWord(list,g,split);};
 }
 function closeLayer(){$('#layer').innerHTML='';}
 function modal(title,body,foot=''){
