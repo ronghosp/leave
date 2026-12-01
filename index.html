@@ -187,7 +187,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #B9D8F6;border-color:v
 <div class="loading hidden" id="loading"><div class="spin"></div></div>
 
 <script>
-const VERSION='2.0.3';
+const VERSION='2.0.5';
 /* ⚙️ ใส่ URL ของ web app (ลงท้าย /exec) จาก Deploy > Manage deployments */
 const API_URL='https://script.google.com/macros/s/AKfycbxTmqnlyvAXsr7m8faN-o7yGal6rtot9Jg2O-_WrsHbyO8fceo_54c368lItwiefOHMTw/exec';
 document.getElementById('lfoot').textContent='เวอร์ชัน '+VERSION;
@@ -752,7 +752,10 @@ function printForm(sids){
 /* ===================== v2.0.0 Excel รายงานสรุปวันลา พตส. (สะสมตั้งแต่ 1 ต.ค. ถึงสิ้นเดือนที่เลือก) ===================== */
 const PTS_COLS=[['sick','ลาป่วย','(ไม่เกิน 60 วันทำการ)'],['biz','ลากิจส่วนตัว','(ไม่เกิน 45 วันทำการแต่ปีแรกที่รับราชการในปีงบประมาณนั้นไม่เกิน 15 วันทำการ)'],['mat','ลาคลอดบุตร','(ไม่เกิน 90 วัน)'],['ord','ลาอุปสมบทหรือลาไปประกอบพิธีฮัจย์','(ไม่เกิน 60 วัน)'],['','ลาไปเข้ารับการตรวจเลือกหรือเข้ารับการเตรียมพล','(ไม่เกิน 60 วัน)'],['','ลาไปศึกษาฝึกอบรม ดูงานหรือปฏิบัติการวิจัย','(ไม่เกิน 60 วัน)']];
 /* v2.0.2 รายชื่อ พตส. = มีรหัสจัดกลุ่ม (pts) และสถานะ active หรือ inactive (ลาศึกษาต่อ) */
-const ptsList=()=>D.staff.filter(s=>String(s.pts||'').trim()!==''&&(s.status==='inactive'||active(s)));
+/* v2.0.5 เรียงตามวิชาชีพแบบรายงานเดิม: แพทย์ → ทันตแพทย์ → เภสัชกร → พยาบาล → เทคนิคการแพทย์ → กายภาพ → รังสี → อื่น ๆ (ในกลุ่มเดียวกันเรียงตามลำดับชีต Staff) */
+const PTS_ORDER=[/ทันตแพทย์/,/^(นาย)?แพทย์(?!แผนไทย)/,/เภส[ััั]?ชกร|เภส้ชกร/,/พยาบาลวิชาชีพ/,/เทคนิคการแพทย์/,/กายภาพบำบัด/,/รังสีการแพทย์/];
+const ptsRank=pos=>{pos=String(pos||'');if(/ทันตแพทย์/.test(pos))return 1;if(/^(นาย)?แพทย์(?!แผนไทย)/.test(pos))return 0;for(let i=2;i<PTS_ORDER.length;i++)if(PTS_ORDER[i].test(pos))return i;return 99;};
+const ptsList=()=>D.staff.map((s,i)=>[s,i]).filter(([s])=>String(s.pts||'').trim()!==''&&(s.status==='inactive'||active(s))).sort((a,b)=>ptsRank(a[0].position)-ptsRank(b[0].position)||a[1]-b[1]).map(x=>x[0]);
 const mEnd=m=>{const[y,mm]=m.split('-').map(Number);return ymd(new Date(y,mm,0));};
 const mDay=iso=>d2(iso).toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric'});
 const mShortYY=m=>{const[y,mm]=m.split('-').map(Number);return new Date(y,mm-1,1).toLocaleDateString('th-TH',{month:'short'})+String(y+543).slice(2);};
@@ -767,24 +770,32 @@ function workedInMonth(sid,m){
   return {total,absent,worked:Math.max(0,total-absent)};
 }
 function loadExcelJS(){return window.ExcelJS?Promise.resolve():new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';sc.onload=ok;sc.onerror=()=>no(new Error('โหลดตัวสร้างไฟล์ Excel ไม่สำเร็จ'));document.head.appendChild(sc);});}
+/* v2.0.4 รูปแบบตามไฟล์ต้นฉบับ (ชีต พ.ย.69): หน้าแรก 12 คน หน้าถัดไปหน้าละ 18 คน · หัวตารางซ้ำทุกหน้า + ตัดหน้าให้ */
 function ptsSheet(wb,m,list){
-  const ws=wb.addWorksheet(mShortYY(m),{pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,margins:{left:.5,right:.5,top:.6,bottom:.6,header:.3,footer:.3}}});
-  ws.pageSetup.printTitlesRow='5:6';
-  [5.6,22.3,20.3,6.7,7.6,16.1,7.9,10.4,11,9.4,12].forEach((w,i)=>ws.getColumn(i+1).width=w);
-  const F=(sz,b)=>({name:'TH SarabunPSK',size:sz,bold:!!b}),B={top:{style:'thin'},left:{style:'thin'},bottom:{style:'thin'},right:{style:'thin'}};
-  const fyStart=(+S.fy-544)+'-10-01',end=mEnd(m);
-  ['รายงานสรุปวันลา','ประจำเดือน '+mLong(m),'ณ วันที่  '+mDay(fyStart)+' - '+mDay(end),'(หน่วยงาน)  โรงพยาบาลร้องกวาง'].forEach((t,i)=>{
-    ws.mergeCells(i+1,1,i+1,11);const c=ws.getCell(i+1,1);c.value=t;c.font=F(16,1);c.alignment={horizontal:'center',vertical:'middle'};ws.getRow(i+1).height=20.1;});
+  const ws=wb.addWorksheet(mShortYY(m),{pageSetup:{paperSize:9,orientation:'landscape',margins:{left:.7,right:.7,top:.75,bottom:.75,header:.3,footer:.3}}});
+  [5.57,22.29,20.29,6.71,7.57,16.14,7.86,10.43,9.14,9.43,8.71,20].forEach((w,i)=>ws.getColumn(i+1).width=w);
+  const F=(sz,b)=>({name:'TH SarabunPSK',size:sz,bold:!!b}),T1={style:'thin'},B={top:T1,left:T1,bottom:T1,right:T1};
+  const fyEnd=(+S.fy-543)+'-09-30',end=mEnd(m);
+  ['รายงานสรุปวันลา','ประจำเดือน '+mLong(m),'ณ วันที่  '+mDay(m+'-01')+' - '+mDay(fyEnd),'(หน่วยงาน)  โรงพยาบาลร้องกวาง'].forEach((t,i)=>{
+    ws.mergeCells(i+1,1,i+1,11);const c=ws.getCell(i+1,1);c.value=t;c.font=F(16,1);c.alignment={horizontal:'center'};ws.getRow(i+1).height=20.1;});
   const hd=['ที่','ชื่อ-สกุล','ตำแหน่ง','รหัสจัดกลุ่ม',...PTS_COLS.map(x=>x[1]),'หมายเหตุ'];
-  hd.forEach((t,i)=>{const c=ws.getCell(5,i+1);c.value=t;});
-  PTS_COLS.forEach((x,i)=>ws.getCell(6,5+i).value=x[2]);
-  [1,2,3,4,11].forEach(c=>ws.mergeCells(5,c,6,c));
-  for(let r=5;r<=6;r++)for(let c=1;c<=11;c++){const x=ws.getCell(r,c);x.font=F(14,1);x.alignment={horizontal:'center',vertical:'middle',wrapText:true};x.border=B;}
-  ws.getRow(5).height=73.5;ws.getRow(6).height=69.75;
-  list.forEach((s,i)=>{const row=ws.getRow(7+i);row.height=20.1;
-    const pts=isNaN(+s.pts)||s.pts===''?s.pts:+s.pts,w=workedInMonth(s.id,m);
-    const vals=[i+1,s.name,s.position||'',pts===''?null:pts,...PTS_COLS.map(x=>{if(!x[0])return null;const v=usedUpTo(s.id,x[0],end);return v?v:null}),s.status==='inactive'?'ลาศึกษา':(w.worked<15?'ปฏิบัติงาน '+fmt(w.worked)+' วัน ไม่ครบ 15 วัน':'')];
-    vals.forEach((v,j)=>{const c=row.getCell(j+1);c.value=v;c.font=F(14);c.border=B;c.alignment={horizontal:j===1||j===2||j===10?'left':'center',vertical:'middle'};if(j===10&&s.status!=='inactive'&&w.worked<15){c.font={...F(12),color:{argb:'FFC00000'},bold:true};c.alignment={horizontal:'left',vertical:'middle',wrapText:true};}});});
+  const header=(r,first)=>{
+    hd.forEach((t,i)=>ws.getCell(r,i+1).value=t);PTS_COLS.forEach((x,i)=>ws.getCell(r+1,5+i).value=x[2]);
+    [1,2,3,4,11].forEach(c=>ws.mergeCells(r,c,r+1,c));
+    for(let k=r;k<=r+1;k++)for(let c=1;c<=11;c++){const x=ws.getCell(k,c);x.font=F(14,1);x.alignment={horizontal:'center',vertical:'middle',wrapText:true};x.border=B;}
+    ws.getRow(r).height=first?73.5:51;ws.getRow(r+1).height=first?69.75:56.25;
+  };
+  let r=5;header(r,true);r+=2;
+  list.forEach((s,i)=>{
+    if(i===12||(i>12&&(i-12)%18===0)){ws.getRow(r-1).addPageBreak();header(r,false);r+=2;}
+    const row=ws.getRow(r++);row.height=20.1;
+    const pts=isNaN(+s.pts)||s.pts===''?s.pts:+s.pts,w=workedInMonth(s.id,m),short=s.status!=='inactive'&&w.worked<15;
+    const vals=[i+1,s.name,s.position||'',pts===''?null:pts,...PTS_COLS.map(x=>{if(!x[0])return null;const v=usedUpTo(s.id,x[0],end);return v?v:null}),s.status==='inactive'?'ลาศึกษา':(short?'ไม่ครบ 15 วัน':'')];
+    vals.forEach((v,j)=>{const c=row.getCell(j+1);c.value=v;c.font=F(14);c.border=B;
+      c.alignment=j===0?{horizontal:'center',vertical:'middle'}:j===1?{}:j===2?{horizontal:'left'}:{horizontal:'center'};
+      if(j===10&&short){c.font={...F(12,1),color:{argb:'FFC00000'}};c.alignment={horizontal:'center',vertical:'middle',shrinkToFit:true};}});
+    if(short){const n=row.getCell(12);n.value='ปฏิบัติงาน '+fmt(w.worked)+' วันทำการ';n.font={...F(12),color:{argb:'FFC00000'}};}
+  });
   return ws;
 }
 async function makePtsExcel(m,all){
@@ -804,7 +815,7 @@ function ptsDialog(){
   modal('Excel สรุปวันลา พตส.',`<p>ปีงบประมาณ <b>${S.fy}</b> · ผู้มีสิทธิ์ พตส. <b>${n}</b> คน</p>
    <div class="f"><label>ประจำเดือน</label><select id="pm">${months.map(x=>`<option value="${x}" ${x===S.mm?'selected':''}>${mLong(x)}</option>`).join('')}</select></div>
    <label class="small" style="display:flex;gap:6px;align-items:center;margin-bottom:10px"><input type="checkbox" id="pall"> ทุกเดือนตั้งแต่ ต.ค. ถึงเดือนที่เลือก (1 ชีต / เดือน)</label>
-   <div class="small muted">ยอดเป็นวันลาสะสมตั้งแต่ 1 ต.ค. ถึงสิ้นเดือนที่เลือก · หมายเหตุแจ้งผู้ที่ปฏิบัติงานไม่ครบ 15 วันทำการในเดือนนั้น (ไปราชการนับเป็นวันปฏิบัติงาน) · รายชื่อ = ผู้ที่มีรหัสจัดกลุ่มในคอลัมน์ pts (สถานะ active และ inactive = ลาศึกษาต่อ) เรียงตามลำดับในชีต Staff</div>`,
+   <div class="small muted">ยอดเป็นวันลาสะสมตั้งแต่ 1 ต.ค. ถึงสิ้นเดือนที่เลือก · รูปแบบตามแบบรายงานเดิม (หัวตารางซ้ำทุกหน้า) · หมายเหตุแจ้งผู้ที่ปฏิบัติงานไม่ครบ 15 วันทำการในเดือนนั้น (ไปราชการนับเป็นวันปฏิบัติงาน) · รายชื่อ = ผู้ที่มีรหัสจัดกลุ่มในคอลัมน์ pts (สถานะ active และ inactive = ลาศึกษาต่อ) เรียงตามวิชาชีพ: แพทย์ → ทันตแพทย์ → เภสัชกร → พยาบาล → เทคนิคการแพทย์ → กายภาพ → รังสี</div>`,
    `<button class="btn" id="pn">ยกเลิก</button><button class="btn pri" id="py" ${n?'':'disabled'}>⬇ ดาวน์โหลด Excel</button>`);
   $('#pn').onclick=closeLayer;$('#py').onclick=()=>{const m=$('#pm').value,a=$('#pall').checked;closeLayer();makePtsExcel(m,a);};
 }
