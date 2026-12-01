@@ -187,7 +187,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #B9D8F6;border-color:v
 <div class="loading hidden" id="loading"><div class="spin"></div></div>
 
 <script>
-const VERSION='2.0.0';
+const VERSION='2.0.3';
 /* ⚙️ ใส่ URL ของ web app (ลงท้าย /exec) จาก Deploy > Manage deployments */
 const API_URL='https://script.google.com/macros/s/AKfycbxTmqnlyvAXsr7m8faN-o7yGal6rtot9Jg2O-_WrsHbyO8fceo_54c368lItwiefOHMTw/exec';
 document.getElementById('lfoot').textContent='เวอร์ชัน '+VERSION;
@@ -197,7 +197,7 @@ const TYPES=[{k:'sick',n:'ลาป่วย',c:'var(--sick)',unit:'work'},{k:'b
 /* v1.8.0 ไปราชการ: แสดงในปฏิทิน/ประวัติ แต่ไม่นับเป็นวันลา */
 const isLv=r=>!(T[r.type]&&T[r.type].nl);
 const T=Object.fromEntries(TYPES.map(t=>[t.k,t]));
-const STATUS={active:'ปฏิบัติงาน',retired:'เกษียณ',resigned:'ลาออก/พ้นสภาพ'};
+const STATUS={active:'ปฏิบัติงาน',retired:'เกษียณ',resigned:'ลาออก/พ้นสภาพ',inactive:'ลาศึกษาต่อ'};
 const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
 const DEVICE=/iPad|Macintosh.*Mobile|Tablet/i.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)?'iPad/Tablet':/Mobi|Android|iPhone/i.test(navigator.userAgent)?'มือถือ':'PC';
 
@@ -751,12 +751,21 @@ function printForm(sids){
 }
 /* ===================== v2.0.0 Excel รายงานสรุปวันลา พตส. (สะสมตั้งแต่ 1 ต.ค. ถึงสิ้นเดือนที่เลือก) ===================== */
 const PTS_COLS=[['sick','ลาป่วย','(ไม่เกิน 60 วันทำการ)'],['biz','ลากิจส่วนตัว','(ไม่เกิน 45 วันทำการแต่ปีแรกที่รับราชการในปีงบประมาณนั้นไม่เกิน 15 วันทำการ)'],['mat','ลาคลอดบุตร','(ไม่เกิน 90 วัน)'],['ord','ลาอุปสมบทหรือลาไปประกอบพิธีฮัจย์','(ไม่เกิน 60 วัน)'],['','ลาไปเข้ารับการตรวจเลือกหรือเข้ารับการเตรียมพล','(ไม่เกิน 60 วัน)'],['','ลาไปศึกษาฝึกอบรม ดูงานหรือปฏิบัติการวิจัย','(ไม่เกิน 60 วัน)']];
+/* v2.0.2 รายชื่อ พตส. = มีรหัสจัดกลุ่ม (pts) และสถานะ active หรือ inactive (ลาศึกษาต่อ) */
+const ptsList=()=>D.staff.filter(s=>String(s.pts||'').trim()!==''&&(s.status==='inactive'||active(s)));
 const mEnd=m=>{const[y,mm]=m.split('-').map(Number);return ymd(new Date(y,mm,0));};
 const mDay=iso=>d2(iso).toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric'});
 const mShortYY=m=>{const[y,mm]=m.split('-').map(Number);return new Date(y,mm-1,1).toLocaleDateString('th-TH',{month:'short'})+String(y+543).slice(2);};
 /** วันลาสะสมของ sid ประเภท k ตั้งแต่ต้นปีงบถึง end (รายการที่คร่อมสิ้นเดือนนับเฉพาะส่วนที่ไม่เกิน end) */
 function usedUpTo(sid,k,end){return D.leaves.reduce((a,r)=>{if(r.sid!==sid||r.type!==k||r.start>end)return a;
   if(r.end<=end||r.half)return a+r.days;return a+workDays(r.start,end,(T[k]||{}).unit);},0);}
+/* v2.0.3 เกณฑ์ พตส.: ปฏิบัติงานครบ 15 วันในเดือน (นับวันทำการ จ.–ศ. ไม่รวมวันหยุด หักวันลา · ไปราชการนับเป็นวันปฏิบัติงาน) */
+function workedInMonth(sid,m){
+  const a=m+'-01',b=mEnd(m),total=workDays(a,b,'work');
+  const absent=D.leaves.reduce((t,r)=>{if(r.sid!==sid||!isLv(r)||r.end<a||r.start>b)return t;
+    if(r.half)return t+r.days;return t+workDays(r.start<a?a:r.start,r.end>b?b:r.end,'work');},0);
+  return {total,absent,worked:Math.max(0,total-absent)};
+}
 function loadExcelJS(){return window.ExcelJS?Promise.resolve():new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';sc.onload=ok;sc.onerror=()=>no(new Error('โหลดตัวสร้างไฟล์ Excel ไม่สำเร็จ'));document.head.appendChild(sc);});}
 function ptsSheet(wb,m,list){
   const ws=wb.addWorksheet(mShortYY(m),{pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,margins:{left:.5,right:.5,top:.6,bottom:.6,header:.3,footer:.3}}});
@@ -773,14 +782,14 @@ function ptsSheet(wb,m,list){
   for(let r=5;r<=6;r++)for(let c=1;c<=11;c++){const x=ws.getCell(r,c);x.font=F(14,1);x.alignment={horizontal:'center',vertical:'middle',wrapText:true};x.border=B;}
   ws.getRow(5).height=73.5;ws.getRow(6).height=69.75;
   list.forEach((s,i)=>{const row=ws.getRow(7+i);row.height=20.1;
-    const pts=isNaN(+s.pts)||s.pts===''?s.pts:+s.pts;
-    const vals=[i+1,s.name,s.position||'',pts,...PTS_COLS.map(x=>{if(!x[0])return null;const v=usedUpTo(s.id,x[0],end);return v?v:null}),active(s)?'':(STATUS[s.status]||s.status)];
-    vals.forEach((v,j)=>{const c=row.getCell(j+1);c.value=v;c.font=F(14);c.border=B;c.alignment={horizontal:j===1||j===2||j===10?'left':'center',vertical:'middle'};});});
+    const pts=isNaN(+s.pts)||s.pts===''?s.pts:+s.pts,w=workedInMonth(s.id,m);
+    const vals=[i+1,s.name,s.position||'',pts===''?null:pts,...PTS_COLS.map(x=>{if(!x[0])return null;const v=usedUpTo(s.id,x[0],end);return v?v:null}),s.status==='inactive'?'ลาศึกษา':(w.worked<15?'ปฏิบัติงาน '+fmt(w.worked)+' วัน ไม่ครบ 15 วัน':'')];
+    vals.forEach((v,j)=>{const c=row.getCell(j+1);c.value=v;c.font=F(14);c.border=B;c.alignment={horizontal:j===1||j===2||j===10?'left':'center',vertical:'middle'};if(j===10&&s.status!=='inactive'&&w.worked<15){c.font={...F(12),color:{argb:'FFC00000'},bold:true};c.alignment={horizontal:'left',vertical:'middle',wrapText:true};}});});
   return ws;
 }
 async function makePtsExcel(m,all){
-  const list=D.staff.filter(s=>String(s.pts||'').trim()!=='');
-  if(!list.length){toast('ยังไม่มีเจ้าหน้าที่ที่กรอกรหัสจัดกลุ่ม พตส. (คอลัมน์ pts ในชีต Staff)',true);return}
+  const list=ptsList();
+  if(!list.length){toast('ไม่มีรายชื่อเจ้าหน้าที่',true);return}
   busy(true);
   try{await loadExcelJS();const wb=new ExcelJS.Workbook();wb.creator='ระบบวันลา รพ.ร้องกวาง';
     const months=fyMonths(S.fy),ms=all?months.slice(0,months.indexOf(m)+1):[m];
@@ -791,11 +800,11 @@ async function makePtsExcel(m,all){
   }catch(e){toast(e.message,true);}finally{busy(false);}
 }
 function ptsDialog(){
-  const months=fyMonths(S.fy),n=D.staff.filter(s=>String(s.pts||'').trim()!=='').length;
-  modal('Excel สรุปวันลา พตส.',`<p>ปีงบประมาณ <b>${S.fy}</b> · ผู้มีรหัสจัดกลุ่ม พตส. <b>${n}</b> คน</p>
+  const months=fyMonths(S.fy),n=ptsList().length;
+  modal('Excel สรุปวันลา พตส.',`<p>ปีงบประมาณ <b>${S.fy}</b> · ผู้มีสิทธิ์ พตส. <b>${n}</b> คน</p>
    <div class="f"><label>ประจำเดือน</label><select id="pm">${months.map(x=>`<option value="${x}" ${x===S.mm?'selected':''}>${mLong(x)}</option>`).join('')}</select></div>
    <label class="small" style="display:flex;gap:6px;align-items:center;margin-bottom:10px"><input type="checkbox" id="pall"> ทุกเดือนตั้งแต่ ต.ค. ถึงเดือนที่เลือก (1 ชีต / เดือน)</label>
-   <div class="small muted">ยอดเป็นวันลาสะสมตั้งแต่ 1 ต.ค. ถึงสิ้นเดือนที่เลือก · รายชื่อ = เจ้าหน้าที่ที่มีค่าในคอลัมน์ pts (รหัสจัดกลุ่ม) ของชีต Staff เรียงตามลำดับในชีต · ผู้ที่ไม่ได้ปฏิบัติงานแล้วจะใส่สถานะในหมายเหตุ</div>`,
+   <div class="small muted">ยอดเป็นวันลาสะสมตั้งแต่ 1 ต.ค. ถึงสิ้นเดือนที่เลือก · หมายเหตุแจ้งผู้ที่ปฏิบัติงานไม่ครบ 15 วันทำการในเดือนนั้น (ไปราชการนับเป็นวันปฏิบัติงาน) · รายชื่อ = ผู้ที่มีรหัสจัดกลุ่มในคอลัมน์ pts (สถานะ active และ inactive = ลาศึกษาต่อ) เรียงตามลำดับในชีต Staff</div>`,
    `<button class="btn" id="pn">ยกเลิก</button><button class="btn pri" id="py" ${n?'':'disabled'}>⬇ ดาวน์โหลด Excel</button>`);
   $('#pn').onclick=closeLayer;$('#py').onclick=()=>{const m=$('#pm').value,a=$('#pall').checked;closeLayer();makePtsExcel(m,a);};
 }
