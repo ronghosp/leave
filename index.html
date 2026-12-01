@@ -187,7 +187,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #B9D8F6;border-color:v
 <div class="loading hidden" id="loading"><div class="spin"></div></div>
 
 <script>
-const VERSION='1.9.6';
+const VERSION='2.0.0';
 /* ⚙️ ใส่ URL ของ web app (ลงท้าย /exec) จาก Deploy > Manage deployments */
 const API_URL='https://script.google.com/macros/s/AKfycbxTmqnlyvAXsr7m8faN-o7yGal6rtot9Jg2O-_WrsHbyO8fceo_54c368lItwiefOHMTw/exec';
 document.getElementById('lfoot').textContent='เวอร์ชัน '+VERSION;
@@ -475,7 +475,7 @@ function renderHist(){
 function vMonth(){
   const months=fyMonths(S.fy);if(!S.mm||!months.includes(S.mm)){const c=today.slice(0,7);S.mm=months.includes(c)?c:months[0];}
   return bannerHTML()+`<div class="tools"><select class="sel" id="mm">${months.map(m=>`<option value="${m}" ${S.mm===m?'selected':''}>${mLong(m)}</option>`).join('')}</select>
-   <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="showAll" ${S.showAll?'checked':''}> แสดงทุกคน</label><span style="flex:1"></span><button class="btn" id="copyT">📋 คัดลอกตาราง</button></div>
+   <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="showAll" ${S.showAll?'checked':''}> แสดงทุกคน</label><span style="flex:1"></span>${isHR()?'<button class="btn" id="ptsX">📊 Excel สรุปวันลา พตส.</button>':''}<button class="btn" id="copyT">📋 คัดลอกตาราง</button></div>
    <div class="card"><div class="pad" style="padding-bottom:6px;text-align:center"><b>สรุปวันลาประเภทต่าง ๆ ของเจ้าหน้าที่ โรงพยาบาลร้องกวาง จังหวัดแพร่</b><div class="small muted">ประจำเดือน ${mLong(S.mm)} · ปีงบประมาณ ${S.fy}</div></div><div class="scroll" id="mtable"></div></div>`;
 }
 function monthRows(){
@@ -749,6 +749,56 @@ function printForm(sids){
   $('#wn').onclick=closeLayer;
   $('#wy').onclick=()=>{const L=cur();if(!L.length){toast('ไม่มีรายชื่อที่จะพิมพ์',true);return}const g={name:$('#sgn').value.trim(),pos:$('#sgp').value.trim()};LS.set('lv_sig_name',g.name);LS.set('lv_sig_pos',g.pos);const sp=$('#wsp');const split=sp?sp.value==='1':false;if(sp)LS.set('lv_wsplit',sp.value);closeLayer();makeWord(L,g,split);};
 }
+/* ===================== v2.0.0 Excel รายงานสรุปวันลา พตส. (สะสมตั้งแต่ 1 ต.ค. ถึงสิ้นเดือนที่เลือก) ===================== */
+const PTS_COLS=[['sick','ลาป่วย','(ไม่เกิน 60 วันทำการ)'],['biz','ลากิจส่วนตัว','(ไม่เกิน 45 วันทำการแต่ปีแรกที่รับราชการในปีงบประมาณนั้นไม่เกิน 15 วันทำการ)'],['mat','ลาคลอดบุตร','(ไม่เกิน 90 วัน)'],['ord','ลาอุปสมบทหรือลาไปประกอบพิธีฮัจย์','(ไม่เกิน 60 วัน)'],['','ลาไปเข้ารับการตรวจเลือกหรือเข้ารับการเตรียมพล','(ไม่เกิน 60 วัน)'],['','ลาไปศึกษาฝึกอบรม ดูงานหรือปฏิบัติการวิจัย','(ไม่เกิน 60 วัน)']];
+const mEnd=m=>{const[y,mm]=m.split('-').map(Number);return ymd(new Date(y,mm,0));};
+const mDay=iso=>d2(iso).toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric'});
+const mShortYY=m=>{const[y,mm]=m.split('-').map(Number);return new Date(y,mm-1,1).toLocaleDateString('th-TH',{month:'short'})+String(y+543).slice(2);};
+/** วันลาสะสมของ sid ประเภท k ตั้งแต่ต้นปีงบถึง end (รายการที่คร่อมสิ้นเดือนนับเฉพาะส่วนที่ไม่เกิน end) */
+function usedUpTo(sid,k,end){return D.leaves.reduce((a,r)=>{if(r.sid!==sid||r.type!==k||r.start>end)return a;
+  if(r.end<=end||r.half)return a+r.days;return a+workDays(r.start,end,(T[k]||{}).unit);},0);}
+function loadExcelJS(){return window.ExcelJS?Promise.resolve():new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';sc.onload=ok;sc.onerror=()=>no(new Error('โหลดตัวสร้างไฟล์ Excel ไม่สำเร็จ'));document.head.appendChild(sc);});}
+function ptsSheet(wb,m,list){
+  const ws=wb.addWorksheet(mShortYY(m),{pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,margins:{left:.5,right:.5,top:.6,bottom:.6,header:.3,footer:.3}}});
+  ws.pageSetup.printTitlesRow='5:6';
+  [5.6,22.3,20.3,6.7,7.6,16.1,7.9,10.4,11,9.4,12].forEach((w,i)=>ws.getColumn(i+1).width=w);
+  const F=(sz,b)=>({name:'TH SarabunPSK',size:sz,bold:!!b}),B={top:{style:'thin'},left:{style:'thin'},bottom:{style:'thin'},right:{style:'thin'}};
+  const fyStart=(+S.fy-544)+'-10-01',end=mEnd(m);
+  ['รายงานสรุปวันลา','ประจำเดือน '+mLong(m),'ณ วันที่  '+mDay(fyStart)+' - '+mDay(end),'(หน่วยงาน)  โรงพยาบาลร้องกวาง'].forEach((t,i)=>{
+    ws.mergeCells(i+1,1,i+1,11);const c=ws.getCell(i+1,1);c.value=t;c.font=F(16,1);c.alignment={horizontal:'center',vertical:'middle'};ws.getRow(i+1).height=20.1;});
+  const hd=['ที่','ชื่อ-สกุล','ตำแหน่ง','รหัสจัดกลุ่ม',...PTS_COLS.map(x=>x[1]),'หมายเหตุ'];
+  hd.forEach((t,i)=>{const c=ws.getCell(5,i+1);c.value=t;});
+  PTS_COLS.forEach((x,i)=>ws.getCell(6,5+i).value=x[2]);
+  [1,2,3,4,11].forEach(c=>ws.mergeCells(5,c,6,c));
+  for(let r=5;r<=6;r++)for(let c=1;c<=11;c++){const x=ws.getCell(r,c);x.font=F(14,1);x.alignment={horizontal:'center',vertical:'middle',wrapText:true};x.border=B;}
+  ws.getRow(5).height=73.5;ws.getRow(6).height=69.75;
+  list.forEach((s,i)=>{const row=ws.getRow(7+i);row.height=20.1;
+    const pts=isNaN(+s.pts)||s.pts===''?s.pts:+s.pts;
+    const vals=[i+1,s.name,s.position||'',pts,...PTS_COLS.map(x=>{if(!x[0])return null;const v=usedUpTo(s.id,x[0],end);return v?v:null}),active(s)?'':(STATUS[s.status]||s.status)];
+    vals.forEach((v,j)=>{const c=row.getCell(j+1);c.value=v;c.font=F(14);c.border=B;c.alignment={horizontal:j===1||j===2||j===10?'left':'center',vertical:'middle'};});});
+  return ws;
+}
+async function makePtsExcel(m,all){
+  const list=D.staff.filter(s=>String(s.pts||'').trim()!=='');
+  if(!list.length){toast('ยังไม่มีเจ้าหน้าที่ที่กรอกรหัสจัดกลุ่ม พตส. (คอลัมน์ pts ในชีต Staff)',true);return}
+  busy(true);
+  try{await loadExcelJS();const wb=new ExcelJS.Workbook();wb.creator='ระบบวันลา รพ.ร้องกวาง';
+    const months=fyMonths(S.fy),ms=all?months.slice(0,months.indexOf(m)+1):[m];
+    ms.forEach(x=>ptsSheet(wb,x,list));
+    const buf=await wb.xlsx.writeBuffer();
+    dlBlob(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),`รายงานสรุปวันลา_พตส_${all?'ต.ค.-':''}${mShortYY(m)}_ปีงบ${S.fy}.xlsx`);
+    toast('สร้างไฟล์ Excel แล้ว ('+list.length+' คน'+(ms.length>1?' · '+ms.length+' ชีต':'')+')');
+  }catch(e){toast(e.message,true);}finally{busy(false);}
+}
+function ptsDialog(){
+  const months=fyMonths(S.fy),n=D.staff.filter(s=>String(s.pts||'').trim()!=='').length;
+  modal('Excel สรุปวันลา พตส.',`<p>ปีงบประมาณ <b>${S.fy}</b> · ผู้มีรหัสจัดกลุ่ม พตส. <b>${n}</b> คน</p>
+   <div class="f"><label>ประจำเดือน</label><select id="pm">${months.map(x=>`<option value="${x}" ${x===S.mm?'selected':''}>${mLong(x)}</option>`).join('')}</select></div>
+   <label class="small" style="display:flex;gap:6px;align-items:center;margin-bottom:10px"><input type="checkbox" id="pall"> ทุกเดือนตั้งแต่ ต.ค. ถึงเดือนที่เลือก (1 ชีต / เดือน)</label>
+   <div class="small muted">ยอดเป็นวันลาสะสมตั้งแต่ 1 ต.ค. ถึงสิ้นเดือนที่เลือก · รายชื่อ = เจ้าหน้าที่ที่มีค่าในคอลัมน์ pts (รหัสจัดกลุ่ม) ของชีต Staff เรียงตามลำดับในชีต · ผู้ที่ไม่ได้ปฏิบัติงานแล้วจะใส่สถานะในหมายเหตุ</div>`,
+   `<button class="btn" id="pn">ยกเลิก</button><button class="btn pri" id="py" ${n?'':'disabled'}>⬇ ดาวน์โหลด Excel</button>`);
+  $('#pn').onclick=closeLayer;$('#py').onclick=()=>{const m=$('#pm').value,a=$('#pall').checked;closeLayer();makePtsExcel(m,a);};
+}
 function closeLayer(){$('#layer').innerHTML='';}
 function modal(title,body,foot=''){
   $('#layer').innerHTML=`<div class="ov" id="ovm"><div class="modal" role="dialog"><div class="mh"><h2>${title}</h2><button class="x" id="cx">×</button></div><div class="mb">${body}</div>${foot?`<div class="mf">${foot}</div>`:''}</div></div>`;
@@ -766,13 +816,13 @@ function staffForm(sid){
    <div class="row2"><div class="f"><label>ประเภทบุคลากร *</label><select id="sg">${Object.entries(GROUPS).map(([k,n])=>`<option value="${k}" ${s.group===k?'selected':''}>${n}</option>`).join('')}</select></div>
    <div class="f"><label>สถานะ</label><select id="ss">${Object.entries(STATUS).map(([k,n])=>`<option value="${k}" ${s.status===k?'selected':''}>${n}</option>`).join('')}</select></div></div>
    <div class="row2"><div class="f"><label>ตำแหน่ง</label><input id="sp" value="${esc(s.position||'')}"></div><div class="f"><label>หน่วยงาน</label><input id="sd" value="${esc(s.dept||'')}"></div></div>
-   <div class="f"><label>หน่วยงานตาม จ.18 (ใช้ในแบบสรุปวันลา)</label><input id="sj" value="${esc(s.j18||'')}" placeholder="เช่น โรงพยาบาลร้องกวาง / โรงพยาบาลสอง"></div>
+   <div class="row2"><div class="f"><label>หน่วยงานตาม จ.18 (ใช้ในแบบสรุปวันลา)</label><input id="sj" value="${esc(s.j18||'')}" placeholder="เช่น โรงพยาบาลสอง"></div><div class="f"><label>รหัสจัดกลุ่ม พตส. (ว่าง = ไม่ได้รับ)</label><input id="spt" value="${esc(s.pts||'')}" placeholder="เช่น 2.1"></div></div>
    <div class="f"><label>Gmail (ใช้เข้าดูข้อมูล)</label><input id="se" type="email" value="${esc(s.email||'')}" placeholder="name@gmail.com"></div>
    <div class="row2"><div class="f"><label>วันเริ่มปฏิบัติงาน</label><input id="sst" type="date" value="${esc(s.start||'')}"></div><div class="f"><label>สิทธิ์ลาพักผ่อนปีงบ ${S.fy} (รวมยกยอด)</label><input id="sv" type="number" step="0.5" min="0" value="${vac}" placeholder="ค่าตามประเภท"></div></div>
    <div class="f"><label>หมายเหตุ</label><input id="sno" value="${esc(s.note||'')}"></div>`,
    `<button class="btn" id="sc">ยกเลิก</button><button class="btn pri" id="sv2">บันทึก</button>`);
   $('#sc').onclick=closeLayer;
-  $('#sv2').onclick=async()=>{const st={id:sid||'',name:$('#sn').value.trim(),group:$('#sg').value,status:$('#ss').value,position:$('#sp').value.trim(),dept:$('#sd').value.trim(),email:$('#se').value.trim(),start:$('#sst').value,note:$('#sno').value.trim(),j18:$('#sj').value.trim(),vacDays:$('#sv').value};
+  $('#sv2').onclick=async()=>{const st={id:sid||'',name:$('#sn').value.trim(),group:$('#sg').value,status:$('#ss').value,position:$('#sp').value.trim(),dept:$('#sd').value.trim(),email:$('#se').value.trim(),start:$('#sst').value,note:$('#sno').value.trim(),j18:$('#sj').value.trim(),pts:$('#spt').value.trim(),vacDays:$('#sv').value};
     if(!st.name){toast('กรุณาระบุชื่อ-สกุล',true);return}
     try{const r=await run('apiSaveStaff',TOKEN,st,S.fy);setData(r.data);closeLayer();render();toast(sid?'บันทึกข้อมูลแล้ว':'เพิ่มเจ้าหน้าที่แล้ว ('+r.id+')');}catch(e){}};
 }
@@ -859,7 +909,7 @@ function render(){
     $('#cg').onchange=e=>{S.cg=e.target.value;renderCal()};$('#cd').onchange=e=>{S.cd=e.target.value;renderCal()};$('#ct').onchange=e=>{S.ct=e.target.value;renderCal()};
     $('#cq').oninput=e=>{S.cq=e.target.value;renderCal()};}
   if(S.view==='month'){v.innerHTML=vMonth();renderMonth();
-    $('#mm').onchange=e=>{S.mm=e.target.value;renderMonth()};$('#showAll').onchange=e=>{S.showAll=e.target.checked;renderMonth()};$('#copyT').onclick=copyMonth;}
+    $('#mm').onchange=e=>{S.mm=e.target.value;renderMonth()};$('#showAll').onchange=e=>{S.showAll=e.target.checked;renderMonth()};$('#copyT').onclick=copyMonth;const px=$('#ptsX');if(px)px.onclick=ptsDialog;}
   if(S.view==='log'){v.innerHTML=vLog();renderLogs();if(!LOGS)loadLogs();
     $('#lq').oninput=e=>{S.lq=e.target.value;renderLogs()};$('#la').onchange=renderLogs;$('#lref').onclick=loadLogs;}
   if(S.view==='set'){v.innerHTML=vSet();
