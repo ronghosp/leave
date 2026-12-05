@@ -1095,7 +1095,9 @@ function render(){
 $('#fy').onchange=e=>reloadFy(e.target.value);
 $('#fab').onclick=()=>openForm();
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeLayer()});
-start(SS.get('lv_hr')||LS.get('lv_view'));
+/* v2.2.0 ลิงก์/QR ลงทะเบียน: ?reg=1 → เปิดหน้าขอลงทะเบียนทันที (ถ้ายังไม่ได้ login) */
+if(new URLSearchParams(location.search).has('reg')&&!SS.get('lv_hr')&&!LS.get('lv_view'))showLogin('reg');
+else start(SS.get('lv_hr')||LS.get('lv_view'));
 </script>
 </body>
 </html>
