@@ -187,7 +187,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #B9D8F6;border-color:v
 <div class="loading hidden" id="loading"><div class="spin"></div></div>
 
 <script>
-const VERSION='2.1.0';
+const VERSION='2.1.1';
 /* ⚙️ ใส่ URL ของ web app (ลงท้าย /exec) จาก Deploy > Manage deployments */
 const API_URL='https://script.google.com/macros/s/AKfycbxTmqnlyvAXsr7m8faN-o7yGal6rtot9Jg2O-_WrsHbyO8fceo_54c368lItwiefOHMTw/exec';
 document.getElementById('lfoot').textContent='เวอร์ชัน '+VERSION;
@@ -726,11 +726,11 @@ async function makeWord(list,sig,split){
   }catch(e){toast(e.message,true);}finally{busy(false);}
 }
 /* v1.9.3 ปุ่มรายบุคคลในหน้ารายชื่อ: ดาวน์โหลดทันที (ใช้ชื่อผู้ตรวจสอบที่บันทึกไว้) */
-function quickWord(sid){const s=SBY[sid];if(!s)return;makeWord([s],{name:LS.get('lv_sig_name')||'นางอภิญญา มูลเมือง',pos:LS.get('lv_sig_pos')||'นักจัดการงานทั่วไป'},false);}
+function quickWord(sid){const s=SBY[sid];if(!s)return;makeWord([s],{name:LS.get('lv_sig_name')||'',pos:LS.get('lv_sig_pos')||'นักจัดการงานทั่วไป'},false);}
 /* v1.9.4 จ.18 ไม่ตรง = มีค่าในคอลัมน์ j18 และไม่ใช่ รพ.ร้องกวาง */
 const j18Diff=s=>!!(s.j18&&!/ร้องกวาง/.test(s.j18));
 function printForm(sids){
-  const sig={name:LS.get('lv_sig_name')||'นางอภิญญา มูลเมือง',pos:LS.get('lv_sig_pos')||'นักจัดการงานทั่วไป'};
+  const sig={name:LS.get('lv_sig_name')||'',pos:LS.get('lv_sig_pos')||'นักจัดการงานทั่วไป'};
   const all=sids.map(id=>SBY[id]).filter(Boolean);
   if(!all.length){toast('ไม่มีรายชื่อที่จะพิมพ์',true);return}
   const nDiff=all.filter(j18Diff).length;let only=all.length>1&&LS.get('lv_wj18')==='1'&&nDiff>0;
