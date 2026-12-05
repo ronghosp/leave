@@ -3,7 +3,16 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- v2.2.0 ติดตั้งเป็นแอป (PWA) บน Android / iPhone / iPad -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1E7FD8">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="LeaveDay">
 <title>ระบบบันทึกวันลา รพ.ร้องกวาง</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap">
 <style>
@@ -187,7 +196,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #B9D8F6;border-color:v
 <div class="loading hidden" id="loading"><div class="spin"></div></div>
 
 <script>
-const VERSION='2.1.1';
+const VERSION='2.2.0';
 /* ⚙️ ใส่ URL ของ web app (ลงท้าย /exec) จาก Deploy > Manage deployments */
 const API_URL='https://script.google.com/macros/s/AKfycbxTmqnlyvAXsr7m8faN-o7yGal6rtot9Jg2O-_WrsHbyO8fceo_54c368lItwiefOHMTw/exec';
 document.getElementById('lfoot').textContent='เวอร์ชัน '+VERSION;
@@ -199,6 +208,8 @@ const isLv=r=>!(T[r.type]&&T[r.type].nl);
 const T=Object.fromEntries(TYPES.map(t=>[t.k,t]));
 const STATUS={active:'ปฏิบัติงาน',retired:'เกษียณ',resigned:'ลาออก/พ้นสภาพ',inactive:'ลาศึกษาต่อ',helper:'ช่วยราชการ'};
 const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+/* v2.2.0 token HR/ผู้บริหาร อยู่ใน sessionStorage → ปิดแท็บ/เบราว์เซอร์ = ต้องใส่ PIN ใหม่ */
+const SS={get:k=>{try{return sessionStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{sessionStorage.setItem(k,v)}catch(e){}},del:k=>{try{sessionStorage.removeItem(k)}catch(e){}}};
 const DEVICE=/iPad|Macintosh.*Mobile|Tablet/i.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)?'iPad/Tablet':/Mobi|Android|iPhone/i.test(navigator.userAgent)?'มือถือ':'PC';
 
 /* ===================== state ===================== */
@@ -247,7 +258,7 @@ function api(fn,...args){
       if(r.error==='AUTH'){
         /* v1.8.1 PIN หมดอายุ → กลับไปใช้สิทธิ์ Gmail (จำเครื่อง 30 วัน) แล้วขอ PIN ใหม่ ไม่ต้องขอรหัส Gmail ซ้ำ */
         const v=LS.get('lv_view');
-        if(TOKEN&&TOKEN===LS.get('lv_hr')&&v){LS.del('lv_hr');try{sessionStorage.removeItem('lv_vo')}catch(e){}start(v);throw new Error('PIN หมดอายุ กรุณาใส่ PIN ใหม่');}
+        if(TOKEN&&TOKEN===SS.get('lv_hr')&&v){SS.del('lv_hr');try{sessionStorage.removeItem('lv_vo')}catch(e){}start(v);throw new Error('PIN หมดอายุ กรุณาใส่ PIN ใหม่');}
         logout(true);throw new Error('กรุณาเข้าสู่ระบบใหม่');}
       throw new Error(r.error);
     }
@@ -292,7 +303,9 @@ function showLogin(step,ctx={}){
     <p class="small" style="margin-top:14px">ระบบจะส่งรหัส 6 หลักไปที่ Gmail ของท่าน · เจ้าหน้าที่ดูข้อมูลได้อย่างเดียว · HR ต้องใส่ PIN เพิ่ม</p>`;
     const go=async()=>{if($('#lgo').disabled)return;const em=$('#le').value.trim().toLowerCase();if(!em){$('#lerr').textContent='กรุณากรอกอีเมล';return}
       $('#lgo').disabled=true;$('#lerr').textContent='';
-      try{await api('apiRequestOtp',em);LS.set('lv_email',em);showLogin('otp',{email:em});}catch(e){$('#lerr').textContent=e.message;$('#lgo').disabled=false;}};
+      try{await api('apiRequestOtp',em,DEVICE);LS.set('lv_email',em);showLogin('otp',{email:em});}catch(e){$('#lerr').textContent=e.message;$('#lgo').disabled=false;}};
+    L.insertAdjacentHTML('beforeend','<div style="text-align:center;margin-top:10px"><button class="link" id="lreg">ยังไม่ได้ลงทะเบียน Gmail? ขอลงทะเบียน</button></div>');
+    $('#lreg').onclick=()=>showLogin('reg');
     $('#lgo').onclick=go;$('#le').onkeydown=e=>{if(e.key==='Enter')go()};setTimeout(()=>{const e=$('#le');if(e)e.focus()},50);
   }
   if(step==='otp'){
@@ -305,7 +318,7 @@ function showLogin(step,ctx={}){
       }catch(e){$('#lerr').textContent=e.message;$('#lgo').disabled=false;}};
     $('#lgo').onclick=go;$('#lo').oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'');if(e.target.value.length===6)go();};
     $('#lback').onclick=()=>showLogin('email');
-    $('#lre').onclick=async()=>{try{await api('apiRequestOtp',ctx.email);toast('ส่งรหัสใหม่แล้ว')}catch(e){$('#lerr').textContent=e.message}};
+    $('#lre').onclick=async()=>{try{await api('apiRequestOtp',ctx.email,DEVICE);toast('ส่งรหัสใหม่แล้ว')}catch(e){$('#lerr').textContent=e.message}};
     setTimeout(()=>{const e=$('#lo');if(e)e.focus()},50);
   }
   if(step==='pin'){
@@ -318,19 +331,47 @@ function showLogin(step,ctx={}){
     const go=async()=>{if($('#lgo').disabled)return;const p=$('#lp').value;if(!/^\d{6}$/.test(p)){$('#lerr').textContent='PIN ต้องเป็นตัวเลข 6 หลัก';return}
       if(first&&p!==$('#lp2').value){$('#lerr').textContent='PIN ทั้งสองช่องไม่ตรงกัน';return}
       $('#lgo').disabled=true;$('#lerr').textContent='';
-      try{const r=await api(first?'apiSetFirstPin':'apiVerifyPin',ctx.pinToken,p,DEVICE);LS.set('lv_hr',r.hrToken);start(r.hrToken);}
+      try{const r=await api(first?'apiSetFirstPin':'apiVerifyPin',ctx.pinToken,p,DEVICE);SS.set('lv_hr',r.hrToken);start(r.hrToken);}
       catch(e){$('#lerr').textContent=e.message;$('#lgo').disabled=false;$('#lp').value='';}};
     $('#lgo').onclick=go;L.querySelectorAll('input').forEach(i=>{i.oninput=()=>{i.value=i.value.replace(/\D/g,'')};i.onkeydown=e=>{if(e.key==='Enter')go()}});
     if(!first)$('#lp').oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'');if(e.target.value.length===6)go();};
     $('#lview').onclick=()=>{try{sessionStorage.setItem('lv_vo','1')}catch(e){}start(LS.get('lv_view'))};
     setTimeout(()=>{const e=$('#lp');if(e)e.focus()},50);
   }
+  if(step==='reg'){
+    L.innerHTML='<div class="empty">กำลังโหลดรายชื่อ…</div>';
+    api('apiRegOptions').then(r=>{
+      if(!r.open){L.innerHTML='<div class="alert w">ปิดรับการลงทะเบียนชั่วคราว กรุณาติดต่องานการเจ้าหน้าที่</div><div style="text-align:center;margin-top:14px"><button class="link" id="lback">กลับ</button></div>';$('#lback').onclick=()=>showLogin('email');return}
+      const DP=Object.keys(r.depts).sort((a,b)=>a.localeCompare(b,'th'));
+      const selS='class="sel" style="width:100%;height:46px;margin-bottom:12px;font-size:16px"';
+      L.innerHTML=`<div class="small" style="margin-bottom:12px"><b>ขอลงทะเบียน Gmail</b><br><span class="muted">งานการเจ้าหน้าที่จะตรวจสอบก่อนเปิดใช้ แล้วจึงเข้าสู่ระบบด้วย Gmail นี้ได้</span></div>
+       <label class="small muted">1. หน่วยงาน</label><select id="rd" ${selS}><option value="">— เลือกหน่วยงาน —</option>${DP.map(d=>`<option>${esc(d)}</option>`).join('')}</select>
+       <label class="small muted">2. ชื่อ-สกุลของท่าน</label><select id="rn" ${selS} disabled><option value="">— เลือกหน่วยงานก่อน —</option></select>
+       <label class="small muted">3. Gmail ของท่าน</label><input id="re" type="email" inputmode="email" autocomplete="email" placeholder="name@gmail.com"><input id="re2" type="email" inputmode="email" placeholder="พิมพ์ Gmail อีกครั้ง">
+       <div class="lerr" id="lerr"></div><button class="btn pri" id="lgo">ส่งคำขอลงทะเบียน</button>
+       <p class="small muted" style="margin-top:10px">ไม่พบชื่อ = ลงทะเบียนแล้ว หรือยังไม่มีในระบบ กรุณาติดต่องานการเจ้าหน้าที่</p>
+       <div style="text-align:center;margin-top:6px"><button class="link" id="lback">กลับไปหน้าเข้าสู่ระบบ</button></div>`;
+      $('#lback').onclick=()=>showLogin('email');
+      $('#rd').onchange=e=>{const P=r.depts[e.target.value]||[];$('#rn').innerHTML='<option value="">— เลือกชื่อของท่าน —</option>'+P.map(([id,n])=>`<option value="${esc(id)}">${esc(n)}</option>`).join('');$('#rn').disabled=!P.length;};
+      $('#lgo').onclick=async()=>{
+        const sid=$('#rn').value,em=$('#re').value.trim().toLowerCase(),em2=$('#re2').value.trim().toLowerCase();
+        if(!sid){$('#lerr').textContent='กรุณาเลือกหน่วยงานและชื่อของท่าน';return}
+        if(!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(em)){$('#lerr').textContent='รูปแบบ Gmail ไม่ถูกต้อง';return}
+        if(em!==em2){$('#lerr').textContent='Gmail ทั้งสองช่องไม่ตรงกัน';return}
+        $('#lgo').disabled=true;$('#lerr').textContent='';
+        try{const x=await api('apiRegister',sid,em,DEVICE);LS.set('lv_email',em);
+          L.innerHTML=`<div class="alert i" style="margin-top:0">✅ ส่งคำขอแล้ว<br><b>${esc(x.name)}</b> · ${esc(em)}<br>เมื่องานการเจ้าหน้าที่อนุมัติ ท่านจะเข้าสู่ระบบด้วย Gmail นี้ได้</div><button class="btn pri" id="lok" style="margin-top:12px">กลับไปหน้าเข้าสู่ระบบ</button>`;
+          $('#lok').onclick=()=>showLogin('email');
+        }catch(e){$('#lerr').textContent=e.message;$('#lgo').disabled=false;}
+      };
+    }).catch(e=>{L.innerHTML=`<div class="alert e">${esc(e.message)}</div><div style="text-align:center;margin-top:14px"><button class="link" id="lback">กลับ</button></div>`;$('#lback').onclick=()=>showLogin('email');});
+  }
 }
 async function enterHr(){
   try{const r=await run('apiPinFromView',LS.get('lv_view'));closeLayer();showLogin('pin',{pinToken:r.pinToken,hasPin:r.hasPin,email:USER.email,exec:USER.isExecAccount&&!USER.isHrAccount});}catch(e){}
 }
-function leaveHr(){try{sessionStorage.setItem('lv_vo','1')}catch(e){}LS.del('lv_hr');start(LS.get('lv_view'));}
-function logout(silent){LS.del('lv_hr');LS.del('lv_view');USER=null;D=null;closeLayer();showLogin('email');if(!silent)toast('ออกจากระบบแล้ว');}
+function leaveHr(){try{sessionStorage.setItem('lv_vo','1')}catch(e){}SS.del('lv_hr');start(LS.get('lv_view'));}
+function logout(silent){SS.del('lv_hr');LS.del('lv_hr');LS.del('lv_view');USER=null;D=null;closeLayer();showLogin('email');if(!silent)toast('ออกจากระบบแล้ว');}
 async function start(tok){
   if(!tok){showLogin('email');return}
   TOKEN=tok;busy(true);
@@ -338,12 +379,14 @@ async function start(tok){
     const r=await api('apiBootstrap',tok,S.fy||'',DEVICE);
     USER=r.user;STATS=r.stats;setData(r.data);
     $('#login').classList.add('hidden');$('#app').classList.remove('hidden');$('#bnav').classList.remove('hidden');
-    render();
+    render();resetIdle();
+    if(r.regPending)toast('มีคำขอลงทะเบียน Gmail รอพิจารณา '+r.regPending+' รายการ (เมนู ตั้งค่า)');
+    if(r.backup&&r.backup.due&&!SS.get('bk_later_'+r.backup.month))setTimeout(()=>backupPrompt(r.backup),400);
     let vo=null;try{vo=sessionStorage.getItem('lv_vo')}catch(e){}
     if(((USER.isHrAccount&&USER.role!=='hr')||(USER.isExecAccount&&USER.role!=='exec'))&&!vo){busy(false);enterHr();}
   }catch(e){
     if(/PIN หมดอายุ/.test(e.message)){toast(e.message,true);return;}
-    if(tok===LS.get('lv_hr')){LS.del('lv_hr');const v=LS.get('lv_view');if(v){busy(false);return start(v)}}
+    if(tok===SS.get('lv_hr')){SS.del('lv_hr');const v=LS.get('lv_view');if(v){busy(false);return start(v)}}
     showLogin('email');if(!/เข้าสู่ระบบใหม่/.test(e.message))toast(e.message,true);
   }finally{busy(false);}
 }
@@ -372,9 +415,10 @@ function userMenu(){
    ${USER.isHrAccount&&!isHR()?'<button class="btn pri" id="m_hr">🔐 เข้าโหมด HR (ใส่ PIN)</button>':''}
    ${USER.isExecAccount&&!USER.isHrAccount&&!isExec()?'<button class="btn pri" id="m_hr">🔐 เข้าโหมดผู้บริหาร (ใส่ PIN)</button>':''}
    ${isHR()||isExec()?'<button class="btn" id="m_pin">เปลี่ยน PIN</button><button class="btn" id="m_vw">กลับเป็นโหมดดูอย่างเดียว</button>':''}
+   ${STANDALONE?'':'<button class="btn" id="m_app">📲 ติดตั้งเป็นแอปบนมือถือ</button>'}
    <button class="btn dan" id="m_out">ออกจากระบบ</button></div><div class="small muted" style="margin-top:14px;text-align:center">เวอร์ชัน ${VERSION} · ${DEVICE}</div>`);
   const b=(id,f)=>{const e=$(id);if(e)e.onclick=f};
-  b('#m_hr',enterHr);b('#m_vw',()=>{closeLayer();leaveHr()});b('#m_out',()=>logout());b('#m_pin',changePin);
+  b('#m_app',()=>{closeLayer();installHelp()});b('#m_hr',enterHr);b('#m_vw',()=>{closeLayer();leaveHr()});b('#m_out',()=>logout());b('#m_pin',changePin);
 }
 function changePin(){
   modal('เปลี่ยน PIN',`<div class="f"><label>PIN เดิม</label><input id="p0" type="password" inputmode="numeric" maxlength="6"></div><div class="f"><label>PIN ใหม่ (ตัวเลข 6 หลัก)</label><input id="p1" type="password" inputmode="numeric" maxlength="6"></div><div class="f"><label>ยืนยัน PIN ใหม่</label><input id="p2" type="password" inputmode="numeric" maxlength="6"></div>`,
@@ -462,7 +506,7 @@ function renderHist(){
   const L=D.leaves.filter(r=>(S.ht==='all'||r.type===S.ht)&&(S.hm==='all'||r.start.slice(0,7)===S.hm||r.end.slice(0,7)===S.hm)&&(!q||((SBY[r.sid]||{}).name||'').toLowerCase().includes(q)||(r.doc||'').toLowerCase().includes(q))).sort((a,b)=>b.start.localeCompare(a.start)||b.id.localeCompare(a.id));
   const sum=L.reduce((a,r)=>a+r.days,0),head=`<div class="small muted" style="margin-bottom:8px">${L.length} รายการ · รวม ${fmt(sum)} วัน</div>`;
   if(!L.length){$('#hlist').innerHTML=head+'<div class="card empty">ไม่พบรายการ</div>';return}
-  const show=L.slice(0,300),nm=r=>esc((SBY[r.sid]||{name:r.sid}).name),dt=r=>`${thd(r.start)}${r.end!==r.start?' – '+thd(r.end):''}${r.half?' <span class="small muted">('+r.half+')</span>':''}`;
+  const show=L.slice(0,300),nm=r=>esc((SBY[r.sid]||{name:r.sid}).name),dt=r=>`${thd(r.start)}${r.end!==r.start?' – '+thd(r.end):''}${r.half?' <span class="small muted">('+esc(r.half)+')</span>':''}`;
   $('#hlist').innerHTML=head+`<div class="card hide-m"><div class="scroll"><table class="tbl"><thead><tr><th>วันที่ลา</th><th>ชื่อ - สกุล</th><th>ประเภท</th><th class="num">วัน</th>${hr?'<th>เลขที่ใบลา</th><th>หมายเหตุ</th><th>บันทึกโดย</th><th></th>':''}</tr></thead><tbody>
   ${show.map(r=>`<tr><td style="white-space:nowrap">${dt(r)}</td><td><a href="javascript:void 0" data-sid="${r.sid}" style="color:var(--blue-d);text-decoration:none;font-weight:600">${nm(r)}</a></td><td>${tag(r.type)}</td><td class="num"><b>${fmt(r.days)}</b></td>${hr?`<td class="small">${esc(r.doc)||'<span class="muted">–</span>'}</td><td class="small muted">${esc(r.note)}</td><td class="small muted">${esc((r.by||'').split('@')[0])}</td><td style="white-space:nowrap"><button class="btn sm" data-edit="${r.id}">แก้ไข</button> <button class="btn sm dan" data-del="${r.id}">ลบ</button></td>`:''}</tr>`).join('')}
   </tbody></table></div></div>
@@ -550,7 +594,7 @@ function calDay(iso,L,hn){
   const d=d2(iso).toLocaleDateString('th-TH',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   const g=TYPES.map(t=>({t,L:L.filter(x=>x.r.type===t.k)})).filter(x=>x.L.length);
   modal(`ผู้ลา ${esc(d)}`,`${hn?`<div class="alert i" style="margin-top:0">วันหยุด: ${esc(hn)}</div>`:''}<div class="small muted" style="margin-bottom:8px">รวม ${L.length} คน</div>
-   ${g.map(x=>`<h3 style="margin:12px 0 4px"><span class="dot" style="background:${x.t.c}"></span>${x.t.n} (${x.L.length})</h3>${x.L.map(({r,s})=>`<div class="it" data-sid="${s.id}" style="display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line2);cursor:pointer"><div class="av">${esc(initials(s.name))}</div><div style="flex:1;min-width:0"><b style="font-weight:600">${esc(s.name)}</b><div class="small muted">${GROUPS[s.group]||''}${s.dept?' · '+esc(s.dept):''} · ${thd(r.start)}${r.end!==r.start?' – '+thd(r.end):''} (${fmt(r.days)} วัน${r.half?' · '+r.half:''})</div></div></div>`).join('')}`).join('')||'<div class="empty">ไม่มีผู้ลาในวันนี้</div>'}`);
+   ${g.map(x=>`<h3 style="margin:12px 0 4px"><span class="dot" style="background:${x.t.c}"></span>${x.t.n} (${x.L.length})</h3>${x.L.map(({r,s})=>`<div class="it" data-sid="${s.id}" style="display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line2);cursor:pointer"><div class="av">${esc(initials(s.name))}</div><div style="flex:1;min-width:0"><b style="font-weight:600">${esc(s.name)}</b><div class="small muted">${GROUPS[s.group]||''}${s.dept?' · '+esc(s.dept):''} · ${thd(r.start)}${r.end!==r.start?' – '+thd(r.end):''} (${fmt(r.days)} วัน${r.half?' · '+esc(r.half):''})</div></div></div>`).join('')}`).join('')||'<div class="empty">ไม่มีผู้ลาในวันนี้</div>'}`);
   $('#layer').querySelectorAll('[data-sid]').forEach(e=>e.onclick=()=>{closeLayer();openStaff(e.dataset.sid)});
 }
 /* ---- log ---- */
@@ -582,18 +626,20 @@ function vSet(){
    <div class="grid" style="align-content:start">
     <div class="card pad"><h2>วันหยุดราชการ</h2><div style="max-height:260px;overflow:auto;font-size:13.5px">${D.holidays.map(h=>`<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line2)"><span>${thd(h[0])} <span class="muted">${esc(h[1])}</span></span>${hr?`<button class="btn sm dan" data-hdel="${h[0]}">ลบ</button>`:''}</div>`).join('')||'<div class="muted">ยังไม่มีข้อมูล</div>'}</div>
      ${hr?`<div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><input type="date" id="hd" class="sel"><input id="hn" class="sel" placeholder="ชื่อวันหยุด" style="flex:1;min-width:120px"><button class="btn" id="hadd">เพิ่ม</button></div>`:''}</div>
+    ${hr?'<div class="card pad" id="regBox"><h2>คำขอลงทะเบียน Gmail</h2><div class="empty">กำลังโหลด…</div></div>':''}
     ${hr?`<div class="card pad" id="adminBox"><h2>สำรองข้อมูล & ผู้ใช้ HR</h2><div class="empty">กำลังโหลด…</div></div>`:''}
    </div></div>`;
 }
 async function loadAdmin(){
   try{ADMIN=await api('apiAdminInfo',TOKEN);}catch(e){$('#adminBox').innerHTML='<h2>สำรองข้อมูล</h2><div class="alert e">'+esc(e.message)+'</div>';return}
   const A=ADMIN,nf=+S.fy+1;
-  $('#adminBox').innerHTML=`<h2>สำรองข้อมูลอัตโนมัติ</h2>
-   <div class="qbox"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b>ทุกวันที่ 1 ของเดือน เวลา 06:00 น.</b><div class="small muted">ส่งไฟล์ .xlsx ทั้งฐานข้อมูลแนบอีเมล + เก็บสำเนาใน Google Drive</div></div>
-   <span class="tag" style="align-self:center;background:${A.trigger?'#E3F4EA;color:var(--ok)':'#FDECEC;color:var(--danger)'}">● ${A.trigger?'เปิดใช้งาน':'ยังไม่ได้ตั้ง'}</span></div>
-   <div class="small" style="margin-top:6px">ผู้รับ: ${esc(A.backupEmails)} <span class="muted">(แก้ได้ที่ชีต Config)</span></div><div class="small muted">โควตาอีเมลคงเหลือวันนี้: ${A.mailQuota}</div></div>
-   ${A.backups.length?`<table class="tbl"><tbody>${A.backups.slice(0,6).map(b=>`<tr><td class="small">${esc(b.at)}</td><td class="small">${esc(b.file)}</td><td>${b.status==='OK'?'<span class="tag" style="background:#E3F4EA;color:var(--ok)">ส่งแล้ว</span>':`<span class="tag" style="background:#FDECEC;color:var(--danger)" title="${esc(b.msg)}">ล้มเหลว</span>`}</td></tr>`).join('')}</tbody></table>`:'<div class="small muted">ยังไม่มีประวัติการสำรอง</div>'}
-   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="bkNow">สำรองตอนนี้</button>${A.trigger?'':'<button class="btn pri" id="bkTrig">ตั้ง trigger รายเดือน</button>'}<button class="btn" id="clr">↻ ล้าง cache ข้อมูล</button></div>
+  const B=A.backup||{};
+  $('#adminBox').innerHTML=`<h2>สำรองข้อมูล</h2>
+   <div class="qbox"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b>ดาวน์โหลด Excel ลงเครื่อง เดือนละ 1 ครั้ง</b><div class="small muted">ระบบจะเตือน HR เมื่อเข้าระบบในเดือนใหม่ จนกว่าจะมีผู้ดาวน์โหลด</div></div>
+   <span class="tag" style="align-self:center;background:${B.due?'#FDECEC;color:var(--danger)':'#E3F4EA;color:var(--ok)'}">● ${B.due?'เดือนนี้ยังไม่ได้สำรอง':'เดือนนี้สำรองแล้ว'}</span></div>
+   <div class="small" style="margin-top:6px">${B.last?'ล่าสุด '+esc(B.last.at)+' โดย '+esc((B.last.by||'').split('@')[0]):'ยังไม่เคยสำรองลงเครื่อง'}</div></div>
+   ${A.backups.length?`<table class="tbl"><tbody>${A.backups.slice(0,6).map(b=>`<tr><td class="small">${esc(b.at)}</td><td class="small">${b.type==='download'?'⬇ ลงเครื่อง':'☁ Drive'} <span class="muted">${esc((b.to||'').split('@')[0])}</span></td><td>${b.status==='OK'?'<span class="tag" style="background:#E3F4EA;color:var(--ok)">สำเร็จ</span>':`<span class="tag" style="background:#FDECEC;color:var(--danger)" title="${esc(b.msg)}">ล้มเหลว</span>`}</td></tr>`).join('')}</tbody></table>`:''}
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn pri" id="bkDl">⬇ ดาวน์โหลด Excel</button><button class="btn" id="bkNow">☁ สำเนาลง Drive</button><button class="btn" id="clr">↻ ล้าง cache ข้อมูล</button></div>
    <h3 style="margin-top:18px">ตรวจสอบ Gmail เจ้าหน้าที่</h3><div class="small muted" style="margin-bottom:8px">ใช้เมื่อเจ้าหน้าที่แจ้งว่าเข้าระบบไม่ได้</div>
    <div style="display:flex;gap:6px;flex-wrap:wrap"><input id="ckE" class="sel" type="email" placeholder="name@gmail.com" style="flex:1;min-width:180px"><button class="btn" id="ckB">ตรวจสอบ</button></div><div id="ckR"></div>
    <h3 style="margin-top:18px">ยกยอดวันลาพักผ่อน</h3><div class="small muted" style="margin-bottom:8px">คำนวณสิทธิ์ปีงบ ${nf} = คงเหลือปี ${S.fy} + 10 วัน (ไม่เกินเพดานสะสมของแต่ละประเภท) — ไม่ทับคนที่กำหนดไว้แล้ว</div><button class="btn" id="roll">ยกยอด ${S.fy} → ${nf}</button>
@@ -604,8 +650,8 @@ async function loadAdmin(){
   renderUsers(A.users);
   $('#ckB').onclick=async()=>{const e=$('#ckE').value.trim();if(!e)return;try{const r=await run('apiCheckEmail',TOKEN,e);
     $('#ckR').innerHTML=`<div class="alert ${r.canLogin?'i':'e'}">${r.canLogin?'✅ เข้าระบบได้':'⛔ เข้าระบบไม่ได้: '+esc(r.reason)}<div class="small" style="margin-top:4px">${r.found.length?r.found.map(esc).join('<br>'):'ไม่พบในชีต Staff และ Users'}</div></div>`;}catch(e){}};
-  $('#bkNow').onclick=async()=>{try{const r=await run('apiRunBackup',TOKEN);toast('สำรองและส่งอีเมลแล้ว: '+r.file);loadAdmin();}catch(e){}};
-  const t=$('#bkTrig');if(t)t.onclick=async()=>{try{await run('apiInstallTrigger',TOKEN);toast('ตั้ง trigger แล้ว');loadAdmin();}catch(e){}};
+  $('#bkDl').onclick=async()=>{const r=await downloadXlsx();if(r)loadAdmin();};
+  $('#bkNow').onclick=async()=>{try{const r=await run('apiRunBackup',TOKEN);toast('สำเนาลง Google Drive แล้ว: '+r.file);loadAdmin();}catch(e){}};
   $('#clr').onclick=async()=>{try{await run('apiClearCache',TOKEN);await reloadFy();toast('โหลดข้อมูลล่าสุดแล้ว');}catch(e){}};
   $('#roll').onclick=()=>{modal('ยืนยันยกยอดวันลาพักผ่อน',`<p>คำนวณสิทธิ์ลาพักผ่อนปีงบ <b>${nf}</b> จากวันคงเหลือปีงบ <b>${S.fy}</b> ของเจ้าหน้าที่ทุกคนที่ยังปฏิบัติงาน</p><label class="small"><input type="checkbox" id="ow"> เขียนทับคนที่มีสิทธิ์ปี ${nf} อยู่แล้ว</label>`,`<button class="btn" id="rn">ยกเลิก</button><button class="btn pri" id="ry">ยกยอด</button>`);
     $('#rn').onclick=closeLayer;$('#ry').onclick=async()=>{const ow=$('#ow').checked;closeLayer();try{const r=await run('apiRolloverVac',TOKEN,S.fy,ow);toast(`ยกยอดแล้ว ${r.count} คน (ข้าม ${r.skipped})`);}catch(e){}}};
@@ -659,7 +705,7 @@ function openStaff(sid){
     <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">${['vac','sick','biz','mat'].map(box).join('')}</div>
     ${hr?`<div style="display:flex;gap:8px;margin-top:14px"><button class="btn pri" style="flex:1" id="addFor">+ บันทึกการลา</button><button class="btn" id="editSt">แก้ไขข้อมูล</button><button class="btn" id="prtOne" title="พิมพ์แบบสรุปวันลา (Word)">🖨</button></div>`:''}
     <h3 style="margin-top:18px">ประวัติการลา (${recs.length} ครั้ง)</h3>
-    ${recs.length?recs.map(r=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--line2);gap:8px"><div>${tag(r.type)}<div class="small" style="margin-top:3px">${thd(r.start)}${r.end!==r.start?' – '+thd(r.end):''} ${r.half?'('+r.half+')':''}</div>${hr&&(r.doc||r.note)?`<div class="small muted">${esc([r.doc,r.note].filter(Boolean).join(' · '))}</div>`:''}</div><div style="text-align:right"><b>${fmt(r.days)}</b> วัน${hr?`<div><button class="btn sm" data-edit="${r.id}">แก้ไข</button></div>`:''}</div></div>`).join(''):'<div class="empty">ไม่มีการลาในปีงบนี้</div>'}
+    ${recs.length?recs.map(r=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--line2);gap:8px"><div>${tag(r.type)}<div class="small" style="margin-top:3px">${thd(r.start)}${r.end!==r.start?' – '+thd(r.end):''} ${r.half?'('+esc(r.half)+')':''}</div>${hr&&(r.doc||r.note)?`<div class="small muted">${esc([r.doc,r.note].filter(Boolean).join(' · '))}</div>`:''}</div><div style="text-align:right"><b>${fmt(r.days)}</b> วัน${hr?`<div><button class="btn sm" data-edit="${r.id}">แก้ไข</button></div>`:''}</div></div>`).join(''):'<div class="empty">ไม่มีการลาในปีงบนี้</div>'}
    </div></div>`;
   $('#ovd').onclick=closeLayer;$('#cx').onclick=closeLayer;
   if(hr){$('#addFor').onclick=()=>openForm({sid});$('#editSt').onclick=()=>staffForm(sid);$('#prtOne').onclick=()=>printForm([sid]);document.querySelectorAll('.drawer [data-edit]').forEach(b=>b.onclick=()=>openForm({id:b.dataset.edit}));}
@@ -965,6 +1011,58 @@ function openForm({id,sid}={}){
   if(!F.sid)setTimeout(()=>fs.focus(),50);
 }
 
+/* ===================== v2.2.0 ติดตั้งเป็นแอป (PWA) ===================== */
+const STANDALONE=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+let _bip=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();_bip=e;});
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!VIA_GAS)navigator.serviceWorker.register('sw.js').catch(()=>{});
+function installHelp(){
+  const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+  modal('📲 ติดตั้งเป็นแอป',`<p class="small">ติดตั้งครั้งเดียว จะมีไอคอน <b>"LeaveDay"</b> บนหน้าจอ เปิดใช้งานเหมือนแอป ไม่ต้องพิมพ์ลิงก์อีก</p>
+   ${_bip?'<button class="btn pri" id="ins" style="width:100%">ติดตั้งเลย</button>':ios?`<ol class="small" style="line-height:2;padding-left:20px"><li>เปิดหน้านี้ด้วย <b>Safari</b></li><li>แตะปุ่ม <b>แชร์</b> (สี่เหลี่ยมมีลูกศรชี้ขึ้น)</li><li>เลือก <b>"เพิ่มไปยังหน้าจอโฮม"</b> แล้วแตะ <b>เพิ่ม</b></li></ol>`:`<ol class="small" style="line-height:2;padding-left:20px"><li>เปิดหน้านี้ด้วย <b>Chrome</b></li><li>แตะเมนู <b>⋮</b> มุมขวาบน</li><li>เลือก <b>"ติดตั้งแอป"</b> หรือ <b>"เพิ่มลงในหน้าจอหลัก"</b></li></ol>`}`);
+  const b=$('#ins');if(b)b.onclick=async()=>{_bip.prompt();try{await _bip.userChoice}catch(e){}_bip=null;closeLayer();};
+}
+/* ===================== v2.2.0 คำขอลงทะเบียน Gmail (HR อนุมัติ) ===================== */
+async function loadReg(){
+  const box=$('#regBox');if(!box)return;
+  let R;try{R=await api('apiRegList',TOKEN);}catch(e){box.innerHTML='<h2>คำขอลงทะเบียน Gmail</h2><div class="alert e">'+esc(e.message)+'</div>';return}
+  const draw=R=>{
+    const st={approved:'<span style="color:var(--ok)">อนุมัติ</span>',rejected:'<span style="color:var(--danger)">ไม่อนุมัติ</span>',replaced:'<span class="muted">ถูกแทนด้วยคำขอใหม่</span>'};
+    box.innerHTML=`<h2>คำขอลงทะเบียน Gmail ${R.pending.length?`<span class="tag" style="background:var(--danger);color:#fff">${R.pending.length} รอพิจารณา</span>`:''}</h2>
+     ${R.pending.length?R.pending.map(r=>`<div style="padding:9px 0;border-bottom:1px solid var(--line2);display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:180px"><b style="font-weight:600">${esc(r.name)}</b> <span class="small muted">${esc(r.sid)} · ${esc(r.dept)}</span><div class="small">${esc(r.email)} <span class="muted">· ขอเมื่อ ${esc(r.at)}</span></div></div><button class="btn sm pri" data-rok="${esc(r.id)}">อนุมัติ</button><button class="btn sm dan" data-rno="${esc(r.id)}">ไม่อนุมัติ</button></div>`).join(''):'<div class="small muted">ไม่มีคำขอค้าง</div>'}
+     <div class="small muted" style="margin-top:8px">ตรวจว่าชื่อ-Gmail ตรงกับตัวบุคคลจริงก่อนอนุมัติ (เช่น สอบถามหัวหน้างาน/ทาง LINE กลุ่มงาน)</div>
+     ${R.recent.length?`<details style="margin-top:10px"><summary class="small">ประวัติล่าสุด (${R.recent.length})</summary>${R.recent.map(r=>`<div class="small" style="padding:5px 0;border-bottom:1px solid var(--line2)">${esc(r.name)} · ${esc(r.email)} · ${st[r.status]||esc(r.status)} <span class="muted">${esc((r.by||'').split('@')[0])} ${esc(r.dat)}</span></div>`).join('')}</details>`:''}`;
+    const dec=(id,ok)=>async()=>{try{const x=await run('apiRegDecide',TOKEN,id,ok);toast(ok?'อนุมัติแล้ว — เจ้าหน้าที่เข้าสู่ระบบได้':'ไม่อนุมัติแล้ว');draw(x);}catch(e){}};
+    box.querySelectorAll('[data-rok]').forEach(b=>b.onclick=dec(b.dataset.rok,true));
+    box.querySelectorAll('[data-rno]').forEach(b=>b.onclick=dec(b.dataset.rno,false));
+  };
+  draw(R);
+}
+/* ===================== v2.2.0 สำรองข้อมูลลงเครื่อง (Excel) ===================== */
+async function downloadXlsx(){
+  try{
+    const r=await run('apiExportXlsx',TOKEN,DEVICE);
+    const bin=atob(r.b64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+    const url=URL.createObjectURL(new Blob([u8],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    const a=document.createElement('a');a.href=url;a.download=r.file;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
+    toast('ดาวน์โหลดแล้ว: '+r.file);
+    if(ADMIN)ADMIN.backup=r.backup;
+    return r;
+  }catch(e){return null}
+}
+function backupPrompt(b){
+  const last=b.last?`ครั้งล่าสุด ${esc(b.last.at)} โดย ${esc((b.last.by||'').split('@')[0])}`:'ยังไม่เคยสำรองลงเครื่อง';
+  modal('💾 สำรองข้อมูลประจำเดือน',`<p>ขึ้นเดือนใหม่แล้ว กรุณา<b>ดาวน์โหลดฐานข้อมูลวันลาเป็นไฟล์ Excel เก็บไว้ในเครื่อง</b> เพื่อป้องกันข้อมูลบน cloud สูญหาย</p>
+   <div class="alert w">ไฟล์มีข้อมูลส่วนบุคคล (รวมการลาป่วย) — เก็บในเครื่องของงานการเจ้าหน้าที่ที่มีรหัสผ่าน ห้ามส่งต่อหรือเก็บในเครื่องสาธารณะ</div>
+   <div class="small muted" style="margin-top:10px">${last}</div>`,
+   `<button class="btn" id="bkL">เตือนภายหลัง</button><button class="btn pri" id="bkD">⬇ ดาวน์โหลด Excel</button>`);
+  $('#bkL').onclick=()=>{SS.set('bk_later_'+b.month,'1');closeLayer();};
+  $('#bkD').onclick=async()=>{const r=await downloadXlsx();if(r)closeLayer();};
+}
+/* ===================== v2.2.0 HR/ผู้บริหาร ไม่ได้ใช้งาน 15 นาที → ออกจากโหมด PIN ===================== */
+let _idle=null;
+function resetIdle(){clearTimeout(_idle);if(USER&&(USER.role==='hr'||USER.role==='exec'))_idle=setTimeout(()=>{closeLayer();toast('ไม่มีการใช้งาน 15 นาที — ออกจากโหมด HR/ผู้บริหารแล้ว');leaveHr();},15*60e3);}
+['click','keydown','touchstart','scroll'].forEach(ev=>document.addEventListener(ev,()=>{if(_idle)resetIdle()},{passive:true}));
+
 /* ===================== render ===================== */
 async function reloadFy(fy){const r=await run('apiLoadFy',TOKEN,fy||S.fy);setData(r.data);S.hm='all';S.mm=null;S.cm=null;render();}
 function render(){
@@ -991,13 +1089,13 @@ function render(){
     v.querySelectorAll('[data-q]').forEach(i=>i.onchange=async()=>{const[g,k,f]=i.dataset.q.split('|');try{await run('apiSaveQuota',TOKEN,g,k,f,i.value.trim());const q=D.quota[g]=D.quota[g]||{};q[k]=q[k]||{};q[k][f]=i.value.trim()===''?null:+i.value;_u=null;toast('บันทึกสิทธิ์ '+GROUPS[g]+' แล้ว');}catch(e){}});
     v.querySelectorAll('[data-hdel]').forEach(b=>b.onclick=async()=>{try{const r=await run('apiHoliday',TOKEN,'del',b.dataset.hdel,'');D.holidays=r.holidays;render();}catch(e){}});
     const ha=$('#hadd');if(ha)ha.onclick=async()=>{const d=$('#hd').value,n=$('#hn').value.trim();if(!d||!n){toast('ระบุวันที่และชื่อวันหยุด',true);return}try{const r=await run('apiHoliday',TOKEN,'add',d,n);D.holidays=r.holidays;render();toast('เพิ่มวันหยุดแล้ว');}catch(e){}};
-    if(isHR())loadAdmin();}
+    if(isHR()){loadReg();loadAdmin();}}
   const bh=$('#bnHr');if(bh)bh.onclick=enterHr;
 }
 $('#fy').onchange=e=>reloadFy(e.target.value);
 $('#fab').onclick=()=>openForm();
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeLayer()});
-start(LS.get('lv_hr')||LS.get('lv_view'));
+start(SS.get('lv_hr')||LS.get('lv_view'));
 </script>
 </body>
 </html>
