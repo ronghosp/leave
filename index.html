@@ -7,8 +7,9 @@
 <!-- v2.2.0 ติดตั้งเป็นแอป (PWA) บน Android / iPhone / iPad -->
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1E7FD8">
-<link rel="icon" type="image/png" href="icon-192.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="icon.svg?v=2.2.1">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=2.2.1">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2.2.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -25,7 +26,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .app{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
 .side{background:#fff;border-right:1px solid var(--line);padding:18px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px}
 .brand{display:flex;gap:10px;align-items:center;padding:4px 8px 16px}
-.logo{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#2B8BE6,#145EA8);display:grid;place-items:center;color:#fff;font-weight:700;font-size:18px;flex:none}
+.logo{width:38px;height:38px;border-radius:11px;background:#1c1008 url(icon.svg?v=2.2.1) center/cover no-repeat;flex:none;box-shadow:0 6px 18px rgba(249,115,22,.4)}
 .brand b{display:block;font-size:15px;line-height:1.2}.brand small{color:var(--muted);font-size:12px}
 .nav{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:9px;cursor:pointer;color:#3A4757;border:0;background:none;text-align:left;width:100%}
 .nav:hover{background:var(--blue-ll)}.nav.on{background:var(--blue-l);color:var(--blue-d);font-weight:600}
@@ -167,7 +168,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #B9D8F6;border-color:v
 <!-- LOGIN -->
 <div class="login hidden" id="login">
   <div class="lbox">
-    <div class="logo">ล</div>
+    <div class="logo" aria-label="LeaveDay"></div>
     <h1>ระบบบันทึกวันลา</h1>
     <p>โรงพยาบาลร้องกวาง จังหวัดแพร่</p>
     <div id="lstep"></div>
@@ -177,7 +178,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #B9D8F6;border-color:v
 <!-- APP -->
 <div class="app hidden" id="app">
   <aside class="side">
-    <div class="brand"><div class="logo">ล</div><div><b>ระบบบันทึกวันลา</b><small>โรงพยาบาลร้องกวาง</small></div></div>
+    <div class="brand"><div class="logo" aria-label="LeaveDay"></div><div><b>ระบบบันทึกวันลา</b><small>โรงพยาบาลร้องกวาง</small></div></div>
     <div id="sidenav"></div>
     <div class="sfoot" id="sfoot"></div>
   </aside>
@@ -196,7 +197,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #B9D8F6;border-color:v
 <div class="loading hidden" id="loading"><div class="spin"></div></div>
 
 <script>
-const VERSION='2.2.0';
+const VERSION='2.2.1';
 /* ⚙️ ใส่ URL ของ web app (ลงท้าย /exec) จาก Deploy > Manage deployments */
 const API_URL='https://script.google.com/macros/s/AKfycbxTmqnlyvAXsr7m8faN-o7yGal6rtot9Jg2O-_WrsHbyO8fceo_54c368lItwiefOHMTw/exec';
 document.getElementById('lfoot').textContent='เวอร์ชัน '+VERSION;
