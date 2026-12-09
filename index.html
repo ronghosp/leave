@@ -197,7 +197,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #B9D8F6;border-color:v
 <div class="loading hidden" id="loading"><div class="spin"></div></div>
 
 <script>
-const VERSION='2.2.1';
+const VERSION='2.3.0';
 /* ⚙️ ใส่ URL ของ web app (ลงท้าย /exec) จาก Deploy > Manage deployments */
 const API_URL='https://script.google.com/macros/s/AKfycbxTmqnlyvAXsr7m8faN-o7yGal6rtot9Jg2O-_WrsHbyO8fceo_54c368lItwiefOHMTw/exec';
 document.getElementById('lfoot').textContent='เวอร์ชัน '+VERSION;
@@ -520,7 +520,7 @@ function renderHist(){
 function vMonth(){
   const months=fyMonths(S.fy);if(!S.mm||!months.includes(S.mm)){const c=today.slice(0,7);S.mm=months.includes(c)?c:months[0];}
   return bannerHTML()+`<div class="tools"><select class="sel" id="mm">${months.map(m=>`<option value="${m}" ${S.mm===m?'selected':''}>${mLong(m)}</option>`).join('')}</select>
-   <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="showAll" ${S.showAll?'checked':''}> แสดงทุกคน</label><span style="flex:1"></span>${isHR()?'<button class="btn" id="ptsX">📊 Excel สรุปวันลา พตส.</button><button class="btn" id="npsX">📊 Excel ไม่ทำเวช</button>':''}<button class="btn" id="copyT">📋 คัดลอกตาราง</button></div>
+   <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="showAll" ${S.showAll?'checked':''}> แสดงทุกคน</label><span style="flex:1"></span>${isHR()?'<button class="btn" id="ptsX">📊 Excel สรุปวันลา พตส.</button><button class="btn" id="npsX">📊 Excel ไม่ทำเวช</button><button class="btn" id="f11X">📊 Excel ฉ11</button>':''}<button class="btn" id="copyT">📋 คัดลอกตาราง</button></div>
    <div class="card"><div class="pad" style="padding-bottom:6px;text-align:center"><b>สรุปวันลาประเภทต่าง ๆ ของเจ้าหน้าที่ โรงพยาบาลร้องกวาง จังหวัดแพร่</b><div class="small muted">ประจำเดือน ${mLong(S.mm)} · ปีงบประมาณ ${S.fy}</div></div><div class="scroll" id="mtable"></div></div>`;
 }
 function monthRows(){
@@ -869,8 +869,10 @@ function ptsDialog(){
 /* ===================== v2.1.0 ทะเบียนเบิกค่าไม่ทำเวช (แพทย์ ทันตแพทย์ เภสัชกร) รายเดือน ===================== */
 const inPeriod=(s,a,b)=>(!s.start||s.start<=b)&&(!s.end||s.end>=a);
 /** รายชื่อ: ตำแหน่งแพทย์/ทันตแพทย์/เภสัชกร · ปฏิบัติงาน (active) หรือ ช่วยราชการ (helper) ที่มาช่วงเดือนนั้น · ไม่รวมลาศึกษาต่อ/เกษียณ */
+/* v2.3.0 เฉพาะ แพทย์ ทันตแพทย์ เภสัชกร — ไม่รวมเจ้าพนักงานเภสัชกรรม / ผู้ช่วย / พนักงานอื่น ๆ */
+const npsPos=pos=>ptsRank(pos)<=2&&!/เจ้าพนักงาน|ผู้ช่วย|พนักงาน|ช่วยเภส|ช่วยทันต/.test(String(pos||''));
 function npsList(m){const a=m+'-01',b=mEnd(m);
-  return D.staff.map((s,i)=>[s,i]).filter(([s])=>ptsRank(s.position)<=2&&s.status!=='inactive'&&(s.status==='helper'?inPeriod(s,a,b):active(s)))
+  return D.staff.map((s,i)=>[s,i]).filter(([s])=>npsPos(s.position)&&s.status!=='inactive'&&(s.status==='helper'?inPeriod(s,a,b):active(s)))
     .sort((x,y)=>ptsRank(x[0].position)-ptsRank(y[0].position)||x[1]-y[1]).map(x=>x[0]);}
 function leaveInMonth(sid,m,k){const a=m+'-01',b=mEnd(m);
   return D.leaves.reduce((t,r)=>{if(r.sid!==sid||!isLv(r)||(k&&r.type!==k)||r.end<a||r.start>b)return t;
@@ -915,11 +917,81 @@ function npsDialog(){
    <div class="f"><label>ประจำเดือน</label><select id="nm">${months.map(x=>`<option value="${x}" ${x===cur?'selected':''}>${mLong(x)}</option>`).join('')}</select></div>
    <p class="small" id="ncnt"></p>
    <label class="small" style="display:flex;gap:6px;align-items:center;margin-bottom:10px"><input type="checkbox" id="nall"> ทุกเดือนตั้งแต่ ต.ค. ถึงเดือนที่เลือก (1 ชีต / เดือน)</label>
-   <div class="small muted">นับวันลาเฉพาะในเดือนนั้น (วันทำการ) · วันปฏิบัติงาน = วันทำการของเดือน − วันลารวม (ไปราชการไม่หัก) · แพทย์ช่วยราชการนับเฉพาะช่วงวันที่มา</div>
+   <div class="small muted">เฉพาะ แพทย์ ทันตแพทย์ เภสัชกร (ไม่รวมเจ้าพนักงานเภสัชกรรม) · นับวันลาเฉพาะในเดือนนั้น (วันทำการ) · วันปฏิบัติงาน = วันทำการของเดือน − วันลารวม (ไปราชการไม่หัก) · แพทย์ช่วยราชการนับเฉพาะช่วงวันที่มา</div>
    <div class="small" style="margin-top:10px"><b>แพทย์/ทันตแพทย์/เภสัชกร ช่วยราชการ</b> (${helpers.length} คน) — เพิ่มที่ "รายชื่อ" → + เพิ่มเจ้าหน้าที่ → สถานะ "ช่วยราชการ" พร้อมวันที่มา–วันสิ้นสุด<br>${helpers.map(s=>esc(s.name)+' <span class="muted">('+(s.start?thd(s.start):'?')+' – '+(s.end?thd(s.end):'?')+')</span>').join('<br>')||'<span class="muted">ยังไม่มี</span>'}</div>`,
    `<button class="btn" id="nn">ยกเลิก</button><button class="btn pri" id="ny">⬇ ดาวน์โหลด Excel</button>`);
   const upd=()=>{$('#ncnt').innerHTML='รายชื่อเดือนนี้ <b>'+npsList($('#nm').value).length+'</b> คน';};upd();$('#nm').onchange=upd;
   $('#nn').onclick=closeLayer;$('#ny').onclick=()=>{const m=$('#nm').value,a=$('#nall').checked;closeLayer();makeNpsExcel(m,a);};
+}
+/* ===================== v2.3.0 ฉ11 สรุปวันลาเจ้าหน้าที่รายเดือน — ทุกหน่วยงาน แยกไฟล์ Excel รายหน่วยงาน (เกณฑ์เดียวกับไม่ทำเวช) ===================== */
+/** รายชื่อทุกตำแหน่ง: ปฏิบัติงาน (active) หรือ ช่วยราชการ (helper) ที่มาช่วงเดือนนั้น · ไม่รวมลาศึกษาต่อ/เกษียณ/ลาออก · จัดกลุ่มตามหน่วยงาน (ตามลำดับชีต Staff) */
+function f11Groups(m){const a=m+'-01',b=mEnd(m),g={};
+  D.staff.filter(s=>s.status!=='inactive'&&(s.status==='helper'?inPeriod(s,a,b):active(s))).forEach(s=>{const d=String(s.dept||'').trim()||'ไม่ระบุหน่วยงาน';(g[d]=g[d]||[]).push(s);});
+  return g;}
+function f11Sheet(wb,m,dept,L,sig){
+  const ws=wb.addWorksheet(mShortYY(m),{pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.7,right:.7,top:.75,bottom:.75,header:.3,footer:.3}}});
+  [9.14,14,15,34,10.29,9.14,9.14,10.43,10.86,12.86,24].forEach((w,i)=>ws.getColumn(i+1).width=w);
+  const F=b=>({name:'TH SarabunPSK',size:16,bold:!!b}),T1={style:'thin'},B={top:T1,left:T1,bottom:T1,right:T1};
+  const a=m+'-01',b=mEnd(m),wd=workDays(a,b,'work');
+  ['สรุปวันลาเจ้าหน้าที่ ประจำเดือน '+mLong(m),'หน่วยงาน '+dept+' โรงพยาบาลร้องกวาง','จำนวนวันปฏิบัติงาน '+wd+' วันทำการ'].forEach((t,i)=>{
+    ws.mergeCells(i+1,1,i+1,10);const c=ws.getCell(i+1,1);c.value=t;c.font=F(i===0);c.alignment={horizontal:'center',vertical:'middle'};});
+  ws.mergeCells(4,2,4,3);
+  ['ลำดับ','ชื่อ                 สกุล',null,'ตำแหน่ง','ลากิจ','ลาป่วย','ลาคลอด','พักผ่อน','รวม','วันปฏิบัติงาน'].forEach((t,i)=>{const c=ws.getCell(4,i+1);if(t!==null)c.value=t;c.font=F();c.alignment={horizontal:'center',vertical:'middle'};c.border=B;});
+  L.forEach((s,i)=>{const r=5+i,nm=String(s.name).trim(),sp=nm.search(/\s/);
+    const first=sp<0?nm:nm.slice(0,sp),last=sp<0?'':nm.slice(sp).trim();
+    const v={biz:leaveInMonth(s.id,m,'biz'),sick:leaveInMonth(s.id,m,'sick'),mat:leaveInMonth(s.id,m,'mat'),vac:leaveInMonth(s.id,m,'vac')};
+    const tot=leaveInMonth(s.id,m,null);
+    const days=s.status==='helper'?workDays(s.start&&s.start>a?s.start:a,s.end&&s.end<b?s.end:b,'work'):wd;
+    const vals=[i+1,first,last,s.position||'',v.biz||null,v.sick||null,v.mat||null,v.vac||null,tot,Math.max(0,days-tot)];
+    vals.forEach((x,j)=>{const c=ws.getCell(r,j+1);c.value=x;c.font=F();c.border=B;c.alignment=j===1||j===2?{vertical:'middle'}:j===3?{vertical:'middle',shrinkToFit:true}:{horizontal:'center',vertical:'middle'};});
+    if(s.status==='helper'){const n=ws.getCell(r,11);n.value='ช่วยราชการ'+(s.start||s.end?' ('+[s.start,s.end].map(x=>x?thd(x):'').join(' – ')+')':'');n.font={name:'TH SarabunPSK',size:14,italic:true};}
+  });
+  const sr=5+L.length+2;
+  ws.mergeCells(sr,6,sr,8);ws.mergeCells(sr+1,6,sr+1,8);
+  const c1=ws.getCell(sr,6),c2=ws.getCell(sr+1,6);
+  c1.value='('+(sig&&sig.name?sig.name:'                                        ')+')';c2.value='ผู้บันทึกข้อมูล';
+  [c1,c2].forEach(c=>{c.font=F();c.alignment={horizontal:'center'};});
+  return ws;
+}
+async function makeF11(m,all,deptSel,sig){
+  busy(true);
+  try{await loadExcelJS();
+    const months=fyMonths(S.fy),ms=all?months.slice(0,months.indexOf(m)+1):[m];
+    const depts=[],seen={};ms.forEach(x=>Object.keys(f11Groups(x)).forEach(d=>{if(!seen[d]){seen[d]=1;depts.push(d);}}));
+    const pick=deptSel?depts.filter(d=>d===deptSel):depts;
+    if(!pick.length){toast('ไม่มีรายชื่อที่จะสร้างไฟล์',true);return}
+    const XL='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    const build=async d=>{const wb=new ExcelJS.Workbook();wb.creator='ระบบวันลา รพ.ร้องกวาง';let n=0;
+      ms.forEach(x=>{const L=f11Groups(x)[d];if(L&&L.length){f11Sheet(wb,x,d,L,sig);n++;}});
+      return n?new Blob([await wb.xlsx.writeBuffer()],{type:XL}):null;};
+    const tag=`${all?'ต.ค.-':''}${mShortYY(m)}`;
+    if(pick.length===1){
+      const bl=await build(pick[0]);if(!bl){toast('ไม่มีรายชื่อที่จะสร้างไฟล์',true);return}
+      dlBlob(bl,`ฉ11_${fnSafe(pick[0])}_${tag}_ปีงบ${S.fy}.xlsx`);toast('สร้างไฟล์ Excel ฉ11 แล้ว ('+pick[0]+')');
+    }else{
+      await loadJSZip();const zip=new JSZip();let k=0;
+      for(const d of pick){const bl=await build(d);if(bl){zip.file(`ฉ11_${fnSafe(d)}_${tag}.xlsx`,bl);k++;}}
+      dlBlob(await zip.generateAsync({type:'blob'}),`ฉ11_${tag}_ปีงบ${S.fy}_แยกหน่วยงาน_${k}ไฟล์.zip`);
+      toast('สร้างไฟล์ Excel ฉ11 แยกหน่วยงานแล้ว ('+k+' ไฟล์ ใน ZIP)');
+    }
+  }catch(e){toast(e.message,true);}finally{busy(false);}
+}
+function f11Dialog(){
+  const months=fyMonths(S.fy),cur=S.mm||months[0];
+  const sg={name:LS.get('lv_sig_name')||''};
+  modal('Excel ฉ11 สรุปวันลาเจ้าหน้าที่ (แยกหน่วยงาน)',`
+   <div class="f"><label>ประจำเดือน</label><select id="fm">${months.map(x=>`<option value="${x}" ${x===cur?'selected':''}>${mLong(x)}</option>`).join('')}</select></div>
+   <div class="f"><label>หน่วยงาน</label><select id="fd"></select></div>
+   <p class="small" id="fcnt"></p>
+   <label class="small" style="display:flex;gap:6px;align-items:center;margin-bottom:10px"><input type="checkbox" id="fall"> ทุกเดือนตั้งแต่ ต.ค. ถึงเดือนที่เลือก (1 ชีต / เดือน ในไฟล์เดียวกัน)</label>
+   <div class="f"><label>ผู้บันทึกข้อมูล (ชื่อ-สกุล · พิมพ์ท้ายแบบรายงาน)</label><input id="fsg" value="${esc(sg.name)}"></div>
+   <div class="small muted">ทุกหน่วยงาน ทุกตำแหน่ง · เกณฑ์เดียวกับทะเบียนไม่ทำเวช: นับวันลาเฉพาะในเดือนนั้น (วันทำการ) · วันปฏิบัติงาน = วันทำการของเดือน − วันลารวม (ไปราชการไม่หัก) · ไม่รวมลาศึกษาต่อ/เกษียณ/ลาออก · ช่วยราชการนับเฉพาะช่วงวันที่มา · เลือก "ทุกหน่วยงาน" = 1 หน่วยงาน / 1 ไฟล์ (รวมใน ZIP)</div>`,
+   `<button class="btn" id="fn">ยกเลิก</button><button class="btn pri" id="fy">⬇ ดาวน์โหลด Excel</button>`);
+  const upd=()=>{const m=$('#fm').value,g=f11Groups(m),ds=Object.keys(g),old=$('#fd').value;
+    $('#fd').innerHTML=`<option value="">ทุกหน่วยงาน (${ds.length} หน่วย · แยกไฟล์)</option>`+ds.map(d=>`<option value="${esc(d)}" ${d===old?'selected':''}>${esc(d)} (${g[d].length} คน)</option>`).join('');
+    $('#fcnt').innerHTML='เดือนนี้ <b>'+ds.length+'</b> หน่วยงาน · <b>'+ds.reduce((t,d)=>t+g[d].length,0)+'</b> คน';};upd();$('#fm').onchange=upd;
+  $('#fn').onclick=closeLayer;
+  $('#fy').onclick=()=>{const m=$('#fm').value,a=$('#fall').checked,d=$('#fd').value,name=$('#fsg').value.trim();LS.set('lv_sig_name',name);closeLayer();makeF11(m,a,d,{name});};
 }
 function closeLayer(){$('#layer').innerHTML='';}
 function modal(title,body,foot=''){
@@ -1083,7 +1155,7 @@ function render(){
     $('#cg').onchange=e=>{S.cg=e.target.value;renderCal()};$('#cd').onchange=e=>{S.cd=e.target.value;renderCal()};$('#ct').onchange=e=>{S.ct=e.target.value;renderCal()};
     $('#cq').oninput=e=>{S.cq=e.target.value;renderCal()};}
   if(S.view==='month'){v.innerHTML=vMonth();renderMonth();
-    $('#mm').onchange=e=>{S.mm=e.target.value;renderMonth()};$('#showAll').onchange=e=>{S.showAll=e.target.checked;renderMonth()};$('#copyT').onclick=copyMonth;const px=$('#ptsX');if(px)px.onclick=ptsDialog;const nx=$('#npsX');if(nx)nx.onclick=npsDialog;}
+    $('#mm').onchange=e=>{S.mm=e.target.value;renderMonth()};$('#showAll').onchange=e=>{S.showAll=e.target.checked;renderMonth()};$('#copyT').onclick=copyMonth;const px=$('#ptsX');if(px)px.onclick=ptsDialog;const nx=$('#npsX');if(nx)nx.onclick=npsDialog;const fx=$('#f11X');if(fx)fx.onclick=f11Dialog;}
   if(S.view==='log'){v.innerHTML=vLog();renderLogs();if(!LOGS)loadLogs();
     $('#lq').oninput=e=>{S.lq=e.target.value;renderLogs()};$('#la').onchange=renderLogs;$('#lref').onclick=loadLogs;}
   if(S.view==='set'){v.innerHTML=vSet();
