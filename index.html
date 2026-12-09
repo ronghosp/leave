@@ -197,7 +197,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #B9D8F6;border-color:v
 <div class="loading hidden" id="loading"><div class="spin"></div></div>
 
 <script>
-const VERSION='2.3.1';
+const VERSION='2.3.2';
 /* ⚙️ ใส่ URL ของ web app (ลงท้าย /exec) จาก Deploy > Manage deployments */
 const API_URL='https://script.google.com/macros/s/AKfycbxTmqnlyvAXsr7m8faN-o7yGal6rtot9Jg2O-_WrsHbyO8fceo_54c368lItwiefOHMTw/exec';
 document.getElementById('lfoot').textContent='เวอร์ชัน '+VERSION;
@@ -980,18 +980,18 @@ function f11Dialog(){
   const months=fyMonths(S.fy),cur=S.mm||months[0];
   const sg={name:LS.get('lv_sig_name')||''};
   modal('Excel ฉ11 สรุปวันลาเจ้าหน้าที่ (แยกหน่วยงาน)',`
-   <div class="f"><label>ประจำเดือน</label><select id="fm">${months.map(x=>`<option value="${x}" ${x===cur?'selected':''}>${mLong(x)}</option>`).join('')}</select></div>
-   <div class="f"><label>หน่วยงาน</label><select id="fd"></select></div>
-   <p class="small" id="fcnt"></p>
-   <label class="small" style="display:flex;gap:6px;align-items:center;margin-bottom:10px"><input type="checkbox" id="fall"> ทุกเดือนตั้งแต่ ต.ค. ถึงเดือนที่เลือก (1 ชีต / เดือน ในไฟล์เดียวกัน)</label>
-   <div class="f"><label>ผู้บันทึกข้อมูล (ชื่อ-สกุล · พิมพ์ท้ายแบบรายงาน)</label><input id="fsg" value="${esc(sg.name)}"></div>
+   <div class="f"><label>ประจำเดือน</label><select id="f11m">${months.map(x=>`<option value="${x}" ${x===cur?'selected':''}>${mLong(x)}</option>`).join('')}</select></div>
+   <div class="f"><label>หน่วยงาน</label><select id="f11d"></select></div>
+   <p class="small" id="f11cnt"></p>
+   <label class="small" style="display:flex;gap:6px;align-items:center;margin-bottom:10px"><input type="checkbox" id="f11all"> ทุกเดือนตั้งแต่ ต.ค. ถึงเดือนที่เลือก (1 ชีต / เดือน ในไฟล์เดียวกัน)</label>
+   <div class="f"><label>ผู้บันทึกข้อมูล (ชื่อ-สกุล · พิมพ์ท้ายแบบรายงาน)</label><input id="f11sg" value="${esc(sg.name)}"></div>
    <div class="small muted">ทุกหน่วยงาน ทุกตำแหน่ง · เกณฑ์เดียวกับทะเบียนไม่ทำเวช: นับวันลาเฉพาะในเดือนนั้น (วันทำการ) · วันปฏิบัติงาน = วันทำการของเดือน − วันลารวม (ไปราชการไม่หัก) · ไม่รวมลาศึกษาต่อ/เกษียณ/ลาออก · ช่วยราชการนับเฉพาะช่วงวันที่มา · เลือก "ทุกหน่วยงาน" = 1 หน่วยงาน / 1 ไฟล์ (รวมใน ZIP)</div>`,
-   `<button class="btn" id="fn">ยกเลิก</button><button class="btn pri" id="fy">⬇ ดาวน์โหลด Excel</button>`);
-  const upd=()=>{const m=$('#fm').value,g=f11Groups(m),ds=Object.keys(g),old=$('#fd').value;
-    $('#fd').innerHTML=`<option value="">ทุกหน่วยงาน (${ds.length} หน่วย · แยกไฟล์)</option>`+ds.map(d=>`<option value="${esc(d)}" ${d===old?'selected':''}>${esc(d)} (${g[d].length} คน)</option>`).join('');
-    $('#fcnt').innerHTML='เดือนนี้ <b>'+ds.length+'</b> หน่วยงาน · <b>'+ds.reduce((t,d)=>t+g[d].length,0)+'</b> คน';};upd();$('#fm').onchange=upd;
-  $('#fn').onclick=closeLayer;
-  $('#fy').onclick=()=>{const m=$('#fm').value,a=$('#fall').checked,d=$('#fd').value,name=$('#fsg').value.trim();LS.set('lv_sig_name',name);closeLayer();makeF11(m,a,d,{name});};
+   `<button class="btn" id="f11no">ยกเลิก</button><button class="btn pri" id="f11ok">⬇ ดาวน์โหลด Excel</button>`);
+  const upd=()=>{const m=$('#f11m').value,g=f11Groups(m),ds=Object.keys(g),old=$('#f11d').value;
+    $('#f11d').innerHTML=`<option value="">ทุกหน่วยงาน (${ds.length} หน่วย · แยกไฟล์)</option>`+ds.map(d=>`<option value="${esc(d)}" ${d===old?'selected':''}>${esc(d)} (${g[d].length} คน)</option>`).join('');
+    $('#f11cnt').innerHTML='เดือนนี้ <b>'+ds.length+'</b> หน่วยงาน · <b>'+ds.reduce((t,d)=>t+g[d].length,0)+'</b> คน';};upd();$('#f11m').onchange=upd;
+  $('#f11no').onclick=closeLayer;
+  $('#f11ok').onclick=()=>{const m=$('#f11m').value,a=$('#f11all').checked,d=$('#f11d').value,name=$('#f11sg').value.trim();LS.set('lv_sig_name',name);closeLayer();makeF11(m,a,d,{name});};
 }
 function closeLayer(){$('#layer').innerHTML='';}
 function modal(title,body,foot=''){
