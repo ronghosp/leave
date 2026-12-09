@@ -197,7 +197,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #B9D8F6;border-color:v
 <div class="loading hidden" id="loading"><div class="spin"></div></div>
 
 <script>
-const VERSION='2.3.0';
+const VERSION='2.3.1';
 /* ⚙️ ใส่ URL ของ web app (ลงท้าย /exec) จาก Deploy > Manage deployments */
 const API_URL='https://script.google.com/macros/s/AKfycbxTmqnlyvAXsr7m8faN-o7yGal6rtot9Jg2O-_WrsHbyO8fceo_54c368lItwiefOHMTw/exec';
 document.getElementById('lfoot').textContent='เวอร์ชัน '+VERSION;
@@ -870,7 +870,7 @@ function ptsDialog(){
 const inPeriod=(s,a,b)=>(!s.start||s.start<=b)&&(!s.end||s.end>=a);
 /** รายชื่อ: ตำแหน่งแพทย์/ทันตแพทย์/เภสัชกร · ปฏิบัติงาน (active) หรือ ช่วยราชการ (helper) ที่มาช่วงเดือนนั้น · ไม่รวมลาศึกษาต่อ/เกษียณ */
 /* v2.3.0 เฉพาะ แพทย์ ทันตแพทย์ เภสัชกร — ไม่รวมเจ้าพนักงานเภสัชกรรม / ผู้ช่วย / พนักงานอื่น ๆ */
-const npsPos=pos=>ptsRank(pos)<=2&&!/เจ้าพนักงาน|ผู้ช่วย|พนักงาน|ช่วยเภส|ช่วยทันต/.test(String(pos||''));
+const npsPos=pos=>ptsRank(pos)<=2&&!/เจ้าพนักงาน|จพ\.|จนท\.|ผู้ช่วย|ผช\.|พนักงาน|ช่วยเภส|ช่วยทันต/.test(String(pos||''));
 function npsList(m){const a=m+'-01',b=mEnd(m);
   return D.staff.map((s,i)=>[s,i]).filter(([s])=>npsPos(s.position)&&s.status!=='inactive'&&(s.status==='helper'?inPeriod(s,a,b):active(s)))
     .sort((x,y)=>ptsRank(x[0].position)-ptsRank(y[0].position)||x[1]-y[1]).map(x=>x[0]);}
