@@ -197,7 +197,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #B9D8F6;border-color:v
 <div class="loading hidden" id="loading"><div class="spin"></div></div>
 
 <script>
-const VERSION='2.3.2';
+const VERSION='2.3.3';
 /* ⚙️ ใส่ URL ของ web app (ลงท้าย /exec) จาก Deploy > Manage deployments */
 const API_URL='https://script.google.com/macros/s/AKfycbxTmqnlyvAXsr7m8faN-o7yGal6rtot9Jg2O-_WrsHbyO8fceo_54c368lItwiefOHMTw/exec';
 document.getElementById('lfoot').textContent='เวอร์ชัน '+VERSION;
@@ -319,7 +319,9 @@ function showLogin(step,ctx={}){
       }catch(e){$('#lerr').textContent=e.message;$('#lgo').disabled=false;}};
     $('#lgo').onclick=go;$('#lo').oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'');if(e.target.value.length===6)go();};
     $('#lback').onclick=()=>showLogin('email');
-    $('#lre').onclick=async()=>{try{await api('apiRequestOtp',ctx.email,DEVICE);toast('ส่งรหัสใหม่แล้ว')}catch(e){$('#lerr').textContent=e.message}};
+    /* v2.3.3 ปุ่มส่งรหัสอีกครั้ง: เว้น 60 วินาที (เริ่มนับตั้งแต่ส่งรหัสครั้งแรก) */
+    const reB=$('#lre');let cd=60;const tick=()=>{if(!reB||!reB.isConnected)return;if(cd>0){reB.disabled=true;reB.textContent='ส่งรหัสอีกครั้ง ('+cd+')';cd--;setTimeout(tick,1000)}else{reB.disabled=false;reB.textContent='ส่งรหัสอีกครั้ง'}};tick();
+    reB.onclick=async()=>{if(reB.disabled)return;reB.disabled=true;try{await api('apiRequestOtp',ctx.email,DEVICE);toast('ส่งรหัสใหม่แล้ว');cd=60;tick()}catch(e){$('#lerr').textContent=e.message;cd=60;tick()}};
     setTimeout(()=>{const e=$('#lo');if(e)e.focus()},50);
   }
   if(step==='pin'){
