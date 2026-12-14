@@ -455,7 +455,7 @@ function bannerHTML(){
   const old=D&&D.restricted?' · ข้อมูลปีงบก่อนหน้า กรุณาติดต่องานการเจ้าหน้าที่ (HR)':'';
   if(isExec())return `<div class="banner">👔 โหมดผู้บริหาร/หัวหน้างาน (ดูอย่างเดียว) · ปีงบประมาณ ${S.fy}${old}</div>`;
   /* v2.4.1 แจ้งเจ้าหน้าที่: ระบบนี้ไว้ตรวจสอบประวัติ ไม่ใช่ช่องทางขอลา */
-  return `<div class="alert w" style="margin:0 0 12px;font-size:15px;line-height:1.6">📄 <b>ท่านสามารถดูประวัติการลาของท่านได้ เพื่อตรวจสอบความถูกต้อง แต่การขอลา ต้องยื่นเอกสารที่งานการเจ้าหน้าที่เหมือนเดิม</b></div><div class="banner">👁️ โหมดดูอย่างเดียว · 🔒 แสดงเฉพาะข้อมูลการลาของท่าน · ปีงบประมาณ ${S.fy}${old} — หากข้อมูลไม่ถูกต้องโปรดติดต่องานการเจ้าหน้าที่${USER.isHrAccount?' <button class="btn sm" id="bnHr">เข้าโหมด HR</button>':USER.isExecAccount?' <button class="btn sm" id="bnHr">เข้าโหมดผู้บริหาร</button>':''}</div>`;
+  return `<div class="alert w" style="margin:0 0 12px;font-size:15px;line-height:1.6">📄 <b>สำหรับดูประวัติการลาส่วนบุคคล และตรวจสอบความถูกต้อง แต่การขอลา ต้องยื่นเอกสารที่งานการเจ้าหน้าที่ (ยกเลิกส่ง file Excel รายเดือน)</b></div><div class="banner">👁️ โหมดดูอย่างเดียว · 🔒 แสดงเฉพาะข้อมูลการลาของท่าน · ปีงบประมาณ ${S.fy}${old} — หากข้อมูลไม่ถูกต้องโปรดติดต่องานการเจ้าหน้าที่${USER.isHrAccount?' <button class="btn sm" id="bnHr">เข้าโหมด HR</button>':USER.isExecAccount?' <button class="btn sm" id="bnHr">เข้าโหมดผู้บริหาร</button>':''}</div>`;
 }
 function myCard(){
   const s=SBY[USER.staffId];if(!s)return PRIV()?`<div class="alert e" style="margin-bottom:14px">⚠️ Gmail <b>${esc(USER.email)}</b> ยังไม่ได้ผูกกับรายชื่อเจ้าหน้าที่ในระบบ จึงไม่พบข้อมูลการลาของท่าน — กรุณาแจ้งงานการเจ้าหน้าที่ (HR) ให้ใส่ Gmail นี้ในข้อมูลเจ้าหน้าที่</div>`:'';const u=usage(s.id);
