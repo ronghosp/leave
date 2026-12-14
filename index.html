@@ -197,7 +197,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #B9D8F6;border-color:v
 <div class="loading hidden" id="loading"><div class="spin"></div></div>
 
 <script>
-const VERSION='2.3.4';
+const VERSION='2.4.0';
 /* ⚙️ ใส่ URL ของ web app (ลงท้าย /exec) จาก Deploy > Manage deployments */
 const API_URL='https://script.google.com/macros/s/AKfycbxTmqnlyvAXsr7m8faN-o7yGal6rtot9Jg2O-_WrsHbyO8fceo_54c368lItwiefOHMTw/exec';
 document.getElementById('lfoot').textContent='เวอร์ชัน '+VERSION;
@@ -261,7 +261,7 @@ function api(fn,...args){
         const v=LS.get('lv_view');
         if(TOKEN&&TOKEN===SS.get('lv_hr')&&v){SS.del('lv_hr');try{sessionStorage.removeItem('lv_vo')}catch(e){}start(v);throw new Error('PIN หมดอายุ กรุณาใส่ PIN ใหม่');}
         logout(true);throw new Error('กรุณาเข้าสู่ระบบใหม่');}
-      throw new Error(r.error);
+      const er=new Error(r.error);if(r.code)er.code=r.code;throw er;
     }
     return r;
   });
@@ -342,8 +342,20 @@ function showLogin(step,ctx={}){
     setTimeout(()=>{const e=$('#lp');if(e)e.focus()},50);
   }
   if(step==='reg'){
-    L.innerHTML='<div class="empty">กำลังโหลดรายชื่อ…</div>';
-    api('apiRegOptions').then(r=>{
+    /* v2.4.0 ต้องกรอกรหัสลงทะเบียนจากงานการเจ้าหน้าที่ก่อน จึงจะเห็นรายชื่อ */
+    L.innerHTML=`<div class="small" style="margin-bottom:12px"><b>ขอลงทะเบียน Gmail</b><br><span class="muted">กรอกรหัสลงทะเบียน 6 หลัก ที่ได้รับจากงานการเจ้าหน้าที่ (หรือหัวหน้างาน)</span></div>
+     <input id="rc" class="otp" type="text" inputmode="numeric" maxlength="6" placeholder="รหัสลงทะเบียน" autocomplete="off">
+     <div class="lerr" id="lerr"></div><button class="btn pri" id="lgo">ถัดไป</button>
+     <div style="text-align:center;margin-top:14px"><button class="link" id="lback">กลับไปหน้าเข้าสู่ระบบ</button></div>`;
+    $('#lback').onclick=()=>showLogin('email');
+    const goCode=()=>{const code=$('#rc').value.replace(/\D/g,'');if(!/^\d{6}$/.test(code)){$('#lerr').textContent='รหัสลงทะเบียนเป็นตัวเลข 6 หลัก';return}
+      $('#lgo').disabled=true;$('#lerr').textContent='';regForm(code);};
+    $('#lgo').onclick=goCode;$('#rc').oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'')};$('#rc').onkeydown=e=>{if(e.key==='Enter')goCode()};
+    setTimeout(()=>{const e=$('#rc');if(e)e.focus()},50);
+  }
+  function regForm(code){
+    api('apiRegOptions',code).then(r=>{
+      if(r.open&&r.needCode){$('#lerr').textContent=r.badCode?'รหัสลงทะเบียนไม่ถูกต้อง กรุณาตรวจสอบกับงานการเจ้าหน้าที่':'กรุณากรอกรหัสลงทะเบียน';$('#lgo').disabled=false;return}
       if(!r.open){L.innerHTML='<div class="alert w">ปิดรับการลงทะเบียนชั่วคราว กรุณาติดต่องานการเจ้าหน้าที่</div><div style="text-align:center;margin-top:14px"><button class="link" id="lback">กลับ</button></div>';$('#lback').onclick=()=>showLogin('email');return}
       const DP=Object.keys(r.depts).sort((a,b)=>a.localeCompare(b,'th'));
       const selS='class="sel" style="width:100%;height:46px;margin-bottom:12px;font-size:16px"';
@@ -362,7 +374,7 @@ function showLogin(step,ctx={}){
         if(!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(em)){$('#lerr').textContent='รูปแบบ Gmail ไม่ถูกต้อง';return}
         if(em!==em2){$('#lerr').textContent='Gmail ทั้งสองช่องไม่ตรงกัน';return}
         $('#lgo').disabled=true;$('#lerr').textContent='';
-        try{const x=await api('apiRegister',sid,em,DEVICE);LS.set('lv_email',em);
+        try{const x=await api('apiRegister',sid,em,DEVICE,code);LS.set('lv_email',em);
           L.innerHTML=`<div class="alert i" style="margin-top:0">✅ ส่งคำขอแล้ว<br><b>${esc(x.name)}</b> · ${esc(em)}<br>เมื่องานการเจ้าหน้าที่อนุมัติ ท่านจะเข้าสู่ระบบด้วย Gmail นี้ได้</div><button class="btn pri" id="lok" style="margin-top:12px">กลับไปหน้าเข้าสู่ระบบ</button>`;
           $('#lok').onclick=()=>showLogin('email');
         }catch(e){$('#lerr').textContent=e.message;$('#lgo').disabled=false;}
@@ -1018,7 +1030,7 @@ function staffForm(sid){
    <div class="f"><label>หมายเหตุ</label><input id="sno" value="${esc(s.note||'')}"></div>`,
    `<button class="btn" id="sc">ยกเลิก</button><button class="btn pri" id="sv2">บันทึก</button>`);
   $('#sc').onclick=closeLayer;
-  $('#sv2').onclick=async()=>{const st={id:sid||'',name:$('#sn').value.trim(),group:$('#sg').value,status:$('#ss').value,position:$('#sp').value.trim(),dept:$('#sd').value.trim(),email:$('#se').value.trim(),start:$('#sst').value,end:$('#sen').value,note:$('#sno').value.trim(),j18:$('#sj').value.trim(),pts:$('#spt').value.trim(),vacDays:$('#sv').value};
+  $('#sv2').onclick=async()=>{const vr=$('#sv').value.trim();if(vr!==''&&!(isFinite(+vr)&&+vr>=0&&+vr<=365)){toast('สิทธิ์ลาพักผ่อนต้องเป็นตัวเลข 0 ขึ้นไป',true);$('#sv').focus();return}const st={id:sid||'',name:$('#sn').value.trim(),group:$('#sg').value,status:$('#ss').value,position:$('#sp').value.trim(),dept:$('#sd').value.trim(),email:$('#se').value.trim(),start:$('#sst').value,end:$('#sen').value,note:$('#sno').value.trim(),j18:$('#sj').value.trim(),pts:$('#spt').value.trim(),vacDays:$('#sv').value};
     if(!st.name){toast('กรุณาระบุชื่อ-สกุล',true);return}
     try{const r=await run('apiSaveStaff',TOKEN,st,S.fy);setData(r.data);closeLayer();render();toast(sid?'บันทึกข้อมูลแล้ว':'เพิ่มเจ้าหน้าที่แล้ว ('+r.id+')');}catch(e){}};
 }
@@ -1078,10 +1090,21 @@ function openForm({id,sid}={}){
     if(!a||!b||b<a){toast('กรุณาตรวจสอบวันที่',true);return}
     if(fyOf(a)!==fyOf(b)){toast('วันลาข้ามปีงบประมาณ กรุณาแยกรายการ',true);return}
     if(days<=0){toast('จำนวนวันต้องมากกว่า 0',true);return}
+    /* v2.4.0 จำนวนวันต้องไม่เกินช่วงวันที่ · ครึ่งวันต้องเป็นวันเดียว = 0.5 วัน (server ตรวจซ้ำ) */
+    const span=workDays(a,b,'cal');
+    if(days>span){toast(`จำนวนวันลา (${fmt(days)} วัน) เกินช่วงวันที่ที่เลือก (${span} วัน)`,true);$('#fd').focus();return}
+    if($('#fh').value&&(a!==b||days!==0.5)){toast('ลาครึ่งวันต้องเป็นวันเดียว และนับ 0.5 วัน',true);return}
     const rec={id:ed?ed.id:'',sid:F.sid,type:F.type,start:a,end:b,days,half:$('#fh').value,doc:$('#fdoc').value.trim(),note:$('#fnote').value.trim()};
     $('#fsave').disabled=true;
-    try{const r=await run('apiSaveLeave',TOKEN,rec);closeLayer();setData(r.data);render();toast(ed?'บันทึกการแก้ไขแล้ว':'บันทึกการลาเรียบร้อย');}
-    catch(e){const b2=$('#fsave');if(b2)b2.disabled=false;}
+    /* v2.4.0 วันซ้อนกับรายการเดิมของคนเดียวกัน → ถามยืนยันก่อน (กัน HR 2 คนบันทึกรายการเดียวกันซ้ำ) */
+    const save=async()=>{busy(true);try{return await api('apiSaveLeave',TOKEN,rec);}finally{busy(false);}};
+    try{let r;
+      try{r=await save();}
+      catch(e){if(e.code!=='OVERLAP')throw e;
+        if(!confirm(e.message+'\n\nยืนยันบันทึกรายการนี้เพิ่มหรือไม่?')){const b2=$('#fsave');if(b2)b2.disabled=false;return}
+        rec.allowOverlap=true;r=await save();}
+      closeLayer();setData(r.data);render();toast(ed?'บันทึกการแก้ไขแล้ว':'บันทึกการลาเรียบร้อย');}
+    catch(e){toast(e.message,true);const b2=$('#fsave');if(b2)b2.disabled=false;}
   };
   if(!F.sid)setTimeout(()=>fs.focus(),50);
 }
@@ -1101,12 +1124,15 @@ async function loadReg(){
   const box=$('#regBox');if(!box)return;
   let R;try{R=await api('apiRegList',TOKEN);}catch(e){box.innerHTML='<h2>คำขอลงทะเบียน Gmail</h2><div class="alert e">'+esc(e.message)+'</div>';return}
   const draw=R=>{
+    const REGCODE=R.regCode||'';
     const st={approved:'<span style="color:var(--ok)">อนุมัติ</span>',rejected:'<span style="color:var(--danger)">ไม่อนุมัติ</span>',replaced:'<span class="muted">ถูกแทนด้วยคำขอใหม่</span>'};
     box.innerHTML=`<h2>คำขอลงทะเบียน Gmail ${R.pending.length?`<span class="tag" style="background:var(--danger);color:#fff">${R.pending.length} รอพิจารณา</span>`:''}</h2>
      ${R.pending.length?R.pending.map(r=>`<div style="padding:9px 0;border-bottom:1px solid var(--line2);display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:180px"><b style="font-weight:600">${esc(r.name)}</b> <span class="small muted">${esc(r.sid)} · ${esc(r.dept)}</span><div class="small">${esc(r.email)} <span class="muted">· ขอเมื่อ ${esc(r.at)}</span></div></div><button class="btn sm pri" data-rok="${esc(r.id)}">อนุมัติ</button><button class="btn sm dan" data-rno="${esc(r.id)}">ไม่อนุมัติ</button></div>`).join(''):'<div class="small muted">ไม่มีคำขอค้าง</div>'}
      <div class="small muted" style="margin-top:8px">ตรวจว่าชื่อ-Gmail ตรงกับตัวบุคคลจริงก่อนอนุมัติ (เช่น สอบถามหัวหน้างาน/ทาง LINE กลุ่มงาน)</div>
+     ${REGCODE?`<div style="margin-top:12px;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:200px"><div class="small muted">รหัสลงทะเบียน (เจ้าหน้าที่ต้องกรอกก่อนเห็นรายชื่อ)</div><b style="font-size:22px;letter-spacing:4px">${esc(REGCODE)}</b><div class="small muted">แจ้งรหัสนี้ให้หัวหน้างาน หรือในกลุ่ม LINE ของหน่วยงาน · เปลี่ยนรหัสเมื่อเปิดให้ลงทะเบียนครบแล้ว หรือสงสัยว่ารหัสรั่ว</div></div><button class="btn sm" id="rcnew">เปลี่ยนรหัส</button></div>`:''}
      ${R.recent.length?`<details style="margin-top:10px"><summary class="small">ประวัติล่าสุด (${R.recent.length})</summary>${R.recent.map(r=>`<div class="small" style="padding:5px 0;border-bottom:1px solid var(--line2)">${esc(r.name)} · ${esc(r.email)} · ${st[r.status]||esc(r.status)} <span class="muted">${esc((r.by||'').split('@')[0])} ${esc(r.dat)}</span></div>`).join('')}</details>`:''}`;
     const dec=(id,ok)=>async()=>{try{const x=await run('apiRegDecide',TOKEN,id,ok);toast(ok?'อนุมัติแล้ว — เจ้าหน้าที่เข้าสู่ระบบได้':'ไม่อนุมัติแล้ว');draw(x);}catch(e){}};
+    const nb=box.querySelector('#rcnew');if(nb)nb.onclick=async()=>{if(!confirm('เปลี่ยนรหัสลงทะเบียน? รหัสเดิมจะใช้ไม่ได้ทันที'))return;try{const x=await run('apiRegNewCode',TOKEN);R.regCode=x.regCode;draw(R);toast('เปลี่ยนรหัสแล้ว');}catch(e){}};
     box.querySelectorAll('[data-rok]').forEach(b=>b.onclick=dec(b.dataset.rok,true));
     box.querySelectorAll('[data-rno]').forEach(b=>b.onclick=dec(b.dataset.rno,false));
   };
